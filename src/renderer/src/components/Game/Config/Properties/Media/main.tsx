@@ -300,27 +300,6 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
       <Tooltip>
         <TooltipTrigger>
           <Button
-            onClick={() =>
-              void openLargeGameMediaImage({
-                gameId,
-                type,
-                openImageViewer
-              })
-            }
-            variant={'outline'}
-            size={'icon'}
-            className={cn('w-7 h-7')}
-          >
-            <span className={cn('icon-[mdi--magnify-plus-cursor] w-4 h-4')}></span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {t('detail.properties.media.actions.viewLargeImage')}
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger>
-          <Button
             onClick={() => handleResize(type)}
             variant={'outline'}
             size={'icon'}
@@ -396,7 +375,14 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
             gameId={gameId}
             type={type}
             fit="contain"
-            className={cn('h-full w-full rounded-md')}
+            className={cn('h-full w-full cursor-zoom-in rounded-md')}
+            onClick={() =>
+              void openLargeGameMediaImage({
+                gameId,
+                type,
+                openImageViewer
+              })
+            }
             fallback={
               <div className={cn('flex h-full w-full items-center justify-center text-center')}>
                 {t(`detail.properties.media.empty.${type}`)}
