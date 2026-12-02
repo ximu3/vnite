@@ -95,6 +95,20 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
   const [igdbId] = useGameState(gameId, 'metadata.igdbId')
   const [ymgalId] = useGameState(gameId, 'metadata.ymgalId')
 
+  function handleImportedMedia(type: GameMediaType, filePath: string): void {
+    if (type === 'icon') {
+      saveMedia(type, filePath)
+      return
+    }
+
+    setCropDialogState({
+      isOpen: true,
+      type,
+      imagePath: filePath,
+      isResizing: false
+    })
+  }
+
   async function handleFileSelect(type: GameMediaType): Promise<void> {
     try {
       const filePath = await ipcManager.invoke('system:select-path-dialog', ['openFile'])
@@ -106,12 +120,7 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
         return
       }
 
-      setCropDialogState({
-        isOpen: true,
-        type,
-        imagePath: filePath,
-        isResizing: false
-      })
+      handleImportedMedia(type, filePath)
     } catch (error) {
       toast.error(t('detail.properties.media.notifications.fileSelectError', { error }))
     }
@@ -125,12 +134,7 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
         return
       }
 
-      setCropDialogState({
-        isOpen: true,
-        type,
-        imagePath: filePath,
-        isResizing: false
-      })
+      handleImportedMedia(type, filePath)
     } catch (error) {
       toast.error(t('detail.properties.media.notifications.clipboardImportError', { error }))
     }
@@ -163,12 +167,7 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
         if (!URL.trim()) return
 
         const tempFilePath = await ipcManager.invoke('utils:download-temp-image', URL.trim())
-        setCropDialogState({
-          isOpen: true,
-          type,
-          imagePath: tempFilePath as string,
-          isResizing: false
-        })
+        handleImportedMedia(type, tempFilePath)
       },
       {
         loading: t('detail.properties.media.notifications.downloading'),
@@ -179,10 +178,13 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
     )
   }
 
-  async function handleCropComplete(type: GameMediaType, filePath: string): Promise<void> {
+  function handleCropComplete(type: GameMediaType, filePath: string): void {
     setCropDialogState({ isOpen: false, type: 'cover', imagePath: null, isResizing: false })
+    saveMedia(type, filePath, cropDialogState.isResizing)
+  }
 
-    const action = cropDialogState.isResizing
+  function saveMedia(type: GameMediaType, filePath: string, isResizing = false): void {
+    const action = isResizing
       ? t('detail.properties.media.actions.adjust')
       : t('detail.properties.media.actions.set')
 
@@ -298,27 +300,6 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
       <Tooltip>
         <TooltipTrigger>
           <Button
-            onClick={() =>
-              void openLargeGameMediaImage({
-                gameId,
-                type,
-                openImageViewer
-              })
-            }
-            variant={'outline'}
-            size={'icon'}
-            className={cn('w-7 h-7')}
-          >
-            <span className={cn('icon-[mdi--magnify-plus-cursor] w-4 h-4')}></span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {t('detail.properties.media.actions.viewLargeImage')}
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger>
-          <Button
             onClick={() => handleResize(type)}
             variant={'outline'}
             size={'icon'}
@@ -394,7 +375,14 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
             gameId={gameId}
             type={type}
             fit="contain"
-            className={cn('h-full w-full rounded-md')}
+            className={cn('h-full w-full cursor-zoom-in rounded-md')}
+            onClick={() =>
+              void openLargeGameMediaImage({
+                gameId,
+                type,
+                openImageViewer
+              })
+            }
             fallback={
               <div className={cn('flex h-full w-full items-center justify-center text-center')}>
                 {t(`detail.properties.media.empty.${type}`)}
@@ -447,12 +435,7 @@ export function Media({ gameId }: { gameId: string }): React.JSX.Element {
           const tempFilePath = await ipcManager.invoke('utils:download-temp-image', imagePath)
           toast.dismiss('download-image-toast')
           toast.success(t('detail.properties.media.notifications.downloadSuccess'))
-          setCropDialogState({
-            isOpen: true,
-            type: searchType,
-            imagePath: tempFilePath as string,
-            isResizing: false
-          })
+          handleImportedMedia(searchType, tempFilePath)
         }}
       />
       <UpscalerConfigDialog
