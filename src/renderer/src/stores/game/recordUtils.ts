@@ -25,6 +25,12 @@ interface MostPlayedMonth {
   playTime: number
 }
 
+export interface YearlyMonthlyPlayTime {
+  month: number
+  playTime: number
+  playTimeByGame: Record<string, number>
+}
+
 export { formatLocalDateKey, parseLocalDate }
 
 // Maximum allowed play time per day (24 hours in milliseconds)
@@ -480,7 +486,7 @@ export function getYearlyPlayData(
   gameIds?: readonly string[]
 ): {
   totalTime: number
-  monthlyPlayTime: { month: number; playTime: number }[]
+  monthlyPlayTime: YearlyMonthlyPlayTime[]
   monthlyPlayDays: { month: number; days: number }[]
   mostPlayedMonth: MostPlayedMonth | null
   mostPlayedGames: { gameId: string; playTime: number }[]
@@ -499,7 +505,7 @@ export function getYearlyPlayData(
     const yearStartMs = yearStart.getTime()
     const yearEndMs = yearEndExclusive.getTime()
 
-    const monthlyPlayTime: { [month: number]: number } = {}
+    const monthlyPlayTime: YearlyMonthlyPlayTime[] = []
     const monthlyPlayDays: { [month: number]: Set<string> } = {}
     let totalTime = 0
     let abnormalTimerCount = 0
@@ -512,8 +518,15 @@ export function getYearlyPlayData(
 
     // Initialize monthly data
     for (let month = 0; month < 12; month++) {
-      monthlyPlayTime[month] = 0
+      monthlyPlayTime.push({ month, playTime: 0, playTimeByGame: Object.create(null) })
       monthlyPlayDays[month] = new Set()
+    }
+
+    const addMonthlyPlayTime = (month: number, gameId: string, playTime: number): void => {
+      const monthData = monthlyPlayTime[month]
+      monthData.playTime += playTime
+      monthData.playTimeByGame[gameId] = (monthData.playTimeByGame[gameId] ?? 0) + playTime
+      totalTime += playTime
     }
 
     for (const gameId of sourceGameIds) {
@@ -558,8 +571,7 @@ export function getYearlyPlayData(
           const month = parseLocalDate(segment.key).getMonth()
 
           monthlyPlayDays[month].add(segment.key)
-          monthlyPlayTime[month] += playTime
-          totalTime += playTime
+          addMonthlyPlayTime(month, gameId, playTime)
         }
       }
 
@@ -573,8 +585,7 @@ export function getYearlyPlayData(
           item.playTime
         gameTypeTime[gameType].summary += item.playTime
         monthlyPlayDays[month].add(item.date)
-        monthlyPlayTime[month] += item.playTime
-        totalTime += item.playTime
+        addMonthlyPlayTime(month, gameId, item.playTime)
       }
 
       if (gameTypeTime[gameType].detail[gameTypeTime[gameType].detail.length - 1].playTime === 0) {
@@ -590,12 +601,9 @@ export function getYearlyPlayData(
 
     // Find the month with most play time
     let mostPlayedMonth: MostPlayedMonth | null = null
-    for (let month = 0; month < 12; month++) {
-      if (monthlyPlayTime[month] > (mostPlayedMonth?.playTime ?? 0)) {
-        mostPlayedMonth = {
-          month,
-          playTime: monthlyPlayTime[month]
-        }
+    for (const { month, playTime } of monthlyPlayTime) {
+      if (playTime > (mostPlayedMonth?.playTime ?? 0)) {
+        mostPlayedMonth = { month, playTime }
       }
     }
 
@@ -606,10 +614,6 @@ export function getYearlyPlayData(
       .sort((a, b) => b.playTime - a.playTime)
 
     // Convert to array format
-    const monthlyPlayTimeArray = Object.entries(monthlyPlayTime)
-      .map(([month, playTime]) => ({ month: parseInt(month), playTime }))
-      .sort((a, b) => a.month - b.month)
-
     const monthlyPlayDaysArray = Object.entries(monthlyPlayDays)
       .map(([month, days]) => ({ month: parseInt(month), days: days.size }))
       .sort((a, b) => a.month - b.month)
@@ -625,7 +629,7 @@ export function getYearlyPlayData(
 
     return {
       totalTime,
-      monthlyPlayTime: monthlyPlayTimeArray,
+      monthlyPlayTime,
       monthlyPlayDays: monthlyPlayDaysArray,
       mostPlayedMonth,
       mostPlayedGames,

@@ -261,6 +261,7 @@ export interface configDocs {
     }
     yearly: {
       hideLowPercentType: boolean
+      stackPlayTimeByGame: boolean
     }
   }
 }
@@ -552,7 +553,8 @@ export const DEFAULT_CONFIG_VALUES: Readonly<configDocs> = {
       useAlternateColor: true
     },
     yearly: {
-      hideLowPercentType: true
+      hideLowPercentType: true,
+      stackPlayTimeByGame: false
     }
   }
 } as const

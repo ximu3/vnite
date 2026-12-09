@@ -9,6 +9,7 @@ import { Calendar } from '@ui/calendar'
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@ui/chart'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@ui/dialog'
+import { Label } from '@ui/label'
 import { SettingsPopover } from '@ui/popover'
 import { ScrollArea } from '@ui/scroll-area'
 import { Separator } from '@ui/separator'
@@ -22,6 +23,7 @@ import {
 } from '~/stores/game/dayBoundaryUtils'
 import { getMonthlyPlayData } from '~/stores/game/recordUtils'
 import { cn } from '~/utils'
+import { getLocalizedMonth } from './dateUtils'
 import { GameRankingItem } from './GameRankingItem'
 import { StatCard } from './StatCard'
 
@@ -126,25 +128,7 @@ export function MonthlyReport(): React.JSX.Element {
   }, [goToPreviousMonth, goToNextMonth])
 
   // Get month name
-  const getLocalizedMonth = (monthIndex: number): string => {
-    const monthKeys = [
-      'monthly.months.january',
-      'monthly.months.february',
-      'monthly.months.march',
-      'monthly.months.april',
-      'monthly.months.may',
-      'monthly.months.june',
-      'monthly.months.july',
-      'monthly.months.august',
-      'monthly.months.september',
-      'monthly.months.october',
-      'monthly.months.november',
-      'monthly.months.december'
-    ]
-    return t(monthKeys[monthIndex])
-  }
-
-  const currentMonthName = getLocalizedMonth(selectedBusinessDate.getMonth())
+  const currentMonthName = getLocalizedMonth(selectedBusinessDate.getMonth(), 'monthly')
 
   // Data for charts, not weekly but daily
   const dailyChartData = Object.entries(monthData.dailyPlayTime).map(([date, playTime]) => ({
@@ -321,11 +305,11 @@ export function MonthlyReport(): React.JSX.Element {
         <Card>
           <CardHeader className="flex flex-row">
             <CardTitle>{t('monthly.chart.dailyPlayTime')}</CardTitle>
-            <SettingsPopover className="flex justify-between">
-              <p className="text-sm font-medium text-foreground">
+            <SettingsPopover>
+              <Label className="justify-between gap-3 text-foreground">
                 {t('monthly.chart.useAlternateColor')}
-              </p>
-              <Switch checked={useAlternateColor} onCheckedChange={setUseAlternateColor} />
+                <Switch checked={useAlternateColor} onCheckedChange={setUseAlternateColor} />
+              </Label>
             </SettingsPopover>
           </CardHeader>
           <CardContent className="pt-0">
