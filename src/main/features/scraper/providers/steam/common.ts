@@ -211,31 +211,53 @@ export async function searchSteamGames(gameName: string): Promise<GameList> {
     })
   )
 
-  const merged: Record<number, SteamStoreSearchItem> = {}
+  const merged = new Map<
+    number,
+    { game: SteamStoreSearchItem; rankSum: number; regionCount: number }
+  >()
   resultsPerRegion.forEach(({ countryCode, items }) => {
-    items.forEach((game) => {
-      if (!merged[game.id]) {
-        merged[game.id] = game
+    items.forEach((game, index) => {
+      const rank = index + 1
+      const entry = merged.get(game.id)
+      if (entry) {
+        entry.rankSum += rank
+        entry.regionCount += 1
+      } else {
+        merged.set(game.id, { game, rankSum: rank, regionCount: 1 })
         steamAppCountryCodeCache[game.id.toString()] = countryCode
       }
     })
   })
 
-  if (Object.keys(merged).length === 0) {
+  if (merged.size === 0) {
     if (errors.length) throw errors[errors.length - 1]
     return []
   }
 
+  // Finding the Kemeny-optimal order is NP-hard, but Steam's regional rankings are
+  // usually similar at the top. Since we mainly rely on the first few results, we
+  // use Borda to approximate the optimal order.
+  const rankedGames = [...merged.values()]
+    .map((entry) => ({
+      game: entry.game,
+      averageRank: entry.rankSum / entry.regionCount,
+      regionCount: entry.regionCount
+    }))
+    .sort(
+      (first, second) =>
+        first.averageRank - second.averageRank || second.regionCount - first.regionCount
+    )
+
   errors.forEach((error) => logScraperError(error, 'Steam', 'search region fallback', 'warn'))
   const gamesMetadata = await Promise.all(
-    Object.values(merged).map((game) =>
+    rankedGames.map(({ game }) =>
       getSteamMetadata(game.id.toString()).catch((error) => {
         logScraperError(error, 'Steam', 'search enrichment', 'warn')
       })
     )
   )
 
-  return Object.values(merged).map((game, index) => ({
+  return rankedGames.map(({ game }, index) => ({
     id: game.id.toString(),
     name: game.name,
     releaseDate: gamesMetadata[index]?.releaseDate || '',
