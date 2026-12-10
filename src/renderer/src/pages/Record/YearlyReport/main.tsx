@@ -17,9 +17,9 @@ import { useConfigState } from '~/hooks'
 import { useNSFWFilteredGameIds } from '~/stores/game'
 import { getBusinessDateKey, getConfiguredDayBoundaryHour } from '~/stores/game/dayBoundaryUtils'
 import { getYearlyPlayData } from '~/stores/game/recordUtils'
-import { getLocalizedMonth } from './dateUtils'
-import { GameRankingItem } from './GameRankingItem'
-import { StatCard } from './StatCard'
+import { GameRankingItem } from '../components/GameRankingItem'
+import { StatCard } from '../components/StatCard'
+import { getLocalizedMonth } from '../utils'
 import { YearlyPlayTimeCard } from './YearlyPlayTimeCard'
 
 export function YearlyReport(): React.JSX.Element {

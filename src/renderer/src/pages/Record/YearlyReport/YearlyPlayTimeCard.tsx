@@ -10,7 +10,7 @@ import { Switch } from '@ui/switch'
 import { useConfigState } from '~/hooks'
 import { useGameRegistry } from '~/stores/game'
 import type { YearlyMonthlyPlayTime } from '~/stores/game/recordUtils'
-import { getLocalizedMonth } from './dateUtils'
+import { getLocalizedMonth } from '../utils'
 
 interface YearlyPlayTimeCardProps {
   year: number

@@ -23,9 +23,9 @@ import {
 } from '~/stores/game/dayBoundaryUtils'
 import { getMonthlyPlayData } from '~/stores/game/recordUtils'
 import { cn } from '~/utils'
-import { getLocalizedMonth } from './dateUtils'
-import { GameRankingItem } from './GameRankingItem'
-import { StatCard } from './StatCard'
+import { GameRankingItem } from '../components/GameRankingItem'
+import { StatCard } from '../components/StatCard'
+import { getLocalizedMonth } from '../utils'
 
 export function MonthlyReport(): React.JSX.Element {
   const { t } = useTranslation('record')
