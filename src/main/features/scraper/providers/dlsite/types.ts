@@ -1,6 +1,6 @@
-export type DLsiteRatingResponse = Record<
+export type DLsiteProductInfoResponse = Record<
   string,
-  { rate_average_2dp: number; rate_average: number; rate_count: number }
+  { work_name?: string; rate_average_2dp: number; rate_average: number; rate_count: number }
 >
 
 export interface DLsiteSearchResult {
