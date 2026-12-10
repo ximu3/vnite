@@ -1,11 +1,12 @@
 import { GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
+import { jaroWinkler } from '@appUtils'
 import * as cheerio from 'cheerio'
 import i18next from 'i18next'
 import { ConfigDBManager } from '~/core/database'
 import { isHttpError, logScraperError } from '../../errors'
 import { createScraperFetch, readScraperJson } from '../../request'
 import { extractReleaseDateWithLibrary } from './i18n'
-import { DLsiteRatingResponse } from './types'
+import { DLsiteProductInfoResponse } from './types'
 
 const fetch = createScraperFetch()
 
@@ -26,6 +27,56 @@ function extractBackgroundUrls($: cheerio.CheerioAPI): string[] {
     .map((url) => (url.startsWith('//') ? `https:${url}` : url))
 
   return [...new Set(backgrounds)]
+}
+
+async function fetchDlsiteProductInfo(
+  ids: string[],
+  locale?: string
+): Promise<DLsiteProductInfoResponse> {
+  const url = new URL('https://www.dlsite.com/maniax/product/info/ajax')
+  url.searchParams.set('product_id', ids.join(','))
+  if (locale) url.searchParams.set('locale', locale)
+
+  const response = await fetch(url.toString())
+  return readScraperJson<DLsiteProductInfoResponse>(response)
+}
+
+async function sortDlsiteSearchResults(
+  searchName: string,
+  games: GameList,
+  includeJPName: boolean
+): Promise<GameList> {
+  if (games.length < 2) return games
+
+  let products: DLsiteProductInfoResponse = {}
+  // DLsite primarily uses Japanese titles, so fetch them for ranking in other locales.
+  if (includeJPName) {
+    try {
+      products = await fetchDlsiteProductInfo(
+        games.map(({ id }) => id),
+        'ja_JP'
+      )
+    } catch (error) {
+      logScraperError(error, 'DLsite', 'Japanese title lookup', 'warn')
+    }
+  }
+
+  const keyword = searchName.trim().toLowerCase()
+  return games
+    .map((game) => {
+      const JPName = products[game.id]?.work_name
+      const names = [game.name]
+      if (typeof JPName === 'string' && JPName !== game.name) {
+        names.push(JPName)
+      }
+
+      const score = Math.max(
+        ...names.map((name) => jaroWinkler(keyword, name.trim().toLowerCase()))
+      )
+      return { game, score }
+    })
+    .sort((first, second) => second.score - first.score)
+    .map(({ game }) => game)
 }
 
 export async function searchDlsiteGames(gameName: string, gamePath?: string): Promise<GameList> {
@@ -104,7 +155,7 @@ export async function searchDlsiteGames(gameName: string, gamePath?: string): Pr
   })
 
   console.log(`Search for "${gameName}" found ${results.length} results`)
-  return results
+  return sortDlsiteSearchResults(gameName, results, locale !== 'ja_JP')
 }
 
 export async function getDlsiteScore(identifier: ScraperIdentifier): Promise<number | null> {
@@ -114,13 +165,8 @@ export async function getDlsiteScore(identifier: ScraperIdentifier): Promise<num
       : (await searchDlsiteGames(identifier.value))[0]?.id
   if (!gameId) return null
 
-  const section = gameId.startsWith('VJ') ? 'pro' : 'maniax'
-  const url = new URL(`https://www.dlsite.com/${section}/product/info/ajax`)
-  url.searchParams.set('product_id', gameId)
-
   try {
-    const response = await fetch(url.toString())
-    const data = await readScraperJson<DLsiteRatingResponse>(response)
+    const data = await fetchDlsiteProductInfo([gameId])
     const rating = data[gameId]
     if (!rating || !(rating.rate_count > 0)) return null
     const score = rating.rate_average_2dp ?? rating.rate_average
