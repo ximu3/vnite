@@ -33,14 +33,11 @@ export interface BangumiSubject {
 }
 
 export interface BangumiSearchResult {
-  list: Array<{
+  data: Array<{
     id: number
     name: string
     name_cn: string
-    air_date?: string
-    staff?: Array<{
-      name: string
-      role: string
-    }>
+    date?: string | null
+    infobox?: BangumiSubject['infobox']
   }>
 }
