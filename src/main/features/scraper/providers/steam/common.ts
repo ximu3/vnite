@@ -7,6 +7,7 @@ import {
   SteamAppDetailsData,
   SteamAppDetailsResponse,
   SteamLanguageConfig,
+  SteamStoreSearchItem,
   SteamStoreSearchResponse
 } from './types'
 
@@ -22,6 +23,7 @@ const STEAM_URLS = {
 
 // `cc` only affects store visibility, so no i18n-specific handling is needed.
 const STEAM_FALLBACK_COUNTRY_CODES = ['HK', 'US', 'JP']
+const STEAM_SEARCH_LIMIT = 10
 const STEAM_APP_DETAILS_CACHE_TTL = 5 * 60 * 1000
 const STEAM_APP_DETAILS_CACHE_LIMIT = 100
 
@@ -165,25 +167,42 @@ export async function getSteamScore(identifier: ScraperIdentifier): Promise<numb
   return typeof score === 'number' ? score / 10 : null
 }
 
+async function fetchSteamSearchItems(url: string): Promise<SteamStoreSearchItem[]> {
+  const response = (await fetchSteamAPI(url)) as SteamStoreSearchResponse | null
+  if (!Array.isArray(response?.items)) throw new Error('Invalid Steam store search response')
+
+  return response.items
+    .flatMap((item) => {
+      if (typeof item?.name !== 'string' || typeof item.logo !== 'string') return []
+
+      const name = item.name.trim()
+      // The JSON response includes the App ID in the store capsule URL.
+      const appId = item.logo.match(/^[^?#]*\/steam\/apps\/([1-9]\d*)\//)?.[1]
+      return appId && name ? [{ id: Number(appId), name }] : []
+    })
+    .slice(0, STEAM_SEARCH_LIMIT)
+}
+
 export async function searchSteamGames(gameName: string): Promise<GameList> {
   const langConfig = i18next.t('scraper:steam.config', {
     returnObjects: true
   }) as SteamLanguageConfig
 
   const candidateCountryCodes = getCandidateCountryCodes([langConfig.countryCode])
-  const urlBase = `${STEAM_URLS.STORE}/api/storesearch/?term=${encodeURIComponent(
+  // This endpoint generally ranks results more accurately by relevance than `/api/storesearch/`.
+  // Steam can hide adult-only games from anonymous searches unless `ignore_preferences=1` is set.
+  const urlBase = `${STEAM_URLS.STORE}/search/results/?term=${encodeURIComponent(
     gameName
-  )}&l=${langConfig.apiLanguageCode || 'english'}`
+  )}&l=${langConfig.apiLanguageCode || 'english'}&sort_by=_ASC&json=1&ignore_preferences=1`
 
   const errors: unknown[] = []
   const resultsPerRegion = await Promise.all(
     candidateCountryCodes.map(async (countryCode) => {
       const url = `${urlBase}&cc=${countryCode}`
       try {
-        const response = (await fetchSteamAPI(url)) as SteamStoreSearchResponse
         return {
           countryCode,
-          items: response.items || []
+          items: await fetchSteamSearchItems(url)
         }
       } catch (err) {
         errors.push(err)
@@ -192,7 +211,7 @@ export async function searchSteamGames(gameName: string): Promise<GameList> {
     })
   )
 
-  const merged: Record<number, SteamStoreSearchResponse['items'][number]> = {}
+  const merged: Record<number, SteamStoreSearchItem> = {}
   resultsPerRegion.forEach(({ countryCode, items }) => {
     items.forEach((game) => {
       if (!merged[game.id]) {
