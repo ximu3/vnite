@@ -1,4 +1,4 @@
-import smartcrop from 'smartcrop'
+import { getCropPosition } from '~/utils/smartcrop'
 
 const WEBP_QUALITY = 0.85
 const DEFAULT_PIXEL_RATIO = 2
@@ -36,41 +36,6 @@ async function loadImage(blob: Blob): Promise<{ image: HTMLImageElement; objectU
     URL.revokeObjectURL(objectUrl)
     throw error
   }
-}
-
-async function calculateCoverPosition(
-  image: HTMLImageElement,
-  width: number,
-  height: number
-): Promise<string> {
-  const targetRatio = width / height
-  const imageRatio = image.naturalWidth / image.naturalHeight
-
-  // Symmetric metric for aspect ratio difference:
-  // - swapping imageRatio and targetRatio does not change the value
-  // - swapping width and height of either ratio (transpose) also preserves the value
-  const ratioDiff = Math.abs(Math.log(imageRatio / targetRatio))
-
-  // Use smartcrop when the cropped portion exceeds roughly 22% relative to the visible area
-  // Computed as: exp(ratioDiff) - 1
-  if (ratioDiff <= 0.2) return 'center'
-
-  const result = await smartcrop.crop(image, { width, height })
-  const crop = result.topCrop
-
-  // The meaning of objectPosition is: the point at (u%, v%) in the source image
-  // aligns with the point at (u%, v%) in the display container.
-  // Therefore, the following calculation is based on the equations:
-  // crop.x + crop.width * u = image.naturalWidth * u
-  // crop.y + crop.height * v = image.naturalHeight * v
-  const widthDelta = image.naturalWidth - crop.width
-  const heightDelta = image.naturalHeight - crop.height
-  const x = widthDelta > 0 ? (crop.x / widthDelta) * 100 : 50
-  const y = heightDelta > 0 ? (crop.y / heightDelta) * 100 : 50
-
-  const safeX = x >= 0 && x <= 100 ? x : 50
-  const safeY = y >= 0 && y <= 100 ? y : 50
-  return `${safeX}% ${safeY}%`
 }
 
 async function resizeImage(
@@ -117,14 +82,13 @@ export async function prepareReportCover({
   const { image, objectUrl } = await loadImage(sourceBlob)
 
   try {
-    const positionPromise = calculateCoverPosition(image, width, height)
     const [position, resizedBlob] = await Promise.all([
-      positionPromise,
+      getCropPosition(image, { width, height }),
       resizeImage(image, width, height, pixelRatio)
     ])
     return {
       src: await blobToDataUrl(resizedBlob),
-      position
+      position: position ?? 'center'
     }
   } finally {
     URL.revokeObjectURL(objectUrl)
