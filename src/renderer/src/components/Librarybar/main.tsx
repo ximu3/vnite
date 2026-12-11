@@ -1,6 +1,4 @@
-import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { eventBus } from '~/app/events'
 import { useConfigState } from '~/hooks'
 import { useGameRegistry } from '~/stores/game'
 import { cn } from '~/utils'
@@ -11,25 +9,10 @@ import { useLibrarybarStore } from './store'
 export function Librarybar(): React.JSX.Element {
   const [selectedGroup] = useConfigState('game.gameList.selectedGroup')
   const query = useLibrarybarStore((state) => state.query)
-  const refreshGameList = useLibrarybarStore((state) => state.refreshGameList)
   const gamesLoaded = useGameRegistry((state) => state.gamesLoaded)
   const { t } = useTranslation('game')
 
   console.warn(`[DEBUG] Librarybar`)
-
-  useEffect(() => {
-    const unsubscribeGameAdded = eventBus.on('game:added', () => {
-      refreshGameList()
-    })
-    const unsubscribeGameDeleted = eventBus.on('game:deleted', () => {
-      refreshGameList()
-    })
-
-    return () => {
-      unsubscribeGameAdded()
-      unsubscribeGameDeleted()
-    }
-  }, [])
 
   if (!gamesLoaded) {
     return (

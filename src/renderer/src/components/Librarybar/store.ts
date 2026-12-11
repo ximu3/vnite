@@ -1,26 +1,16 @@
 import { DEFAULT_PLAY_STATUS_ORDER, type gameDoc } from '@appTypes/models/game'
-import { debounce } from 'lodash'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 interface LibrarybarStore {
   query: string
   setQuery: (query: string) => void
-  refreshGameList: () => void
 }
 
-export const useLibrarybarStore = create<LibrarybarStore>((set) => {
-  const debouncedRefresh = debounce(() => {
-    set({ query: '-1' })
-    setTimeout(() => set({ query: '' }), 1)
-  }, 300)
-
-  return {
-    query: '',
-    setQuery: (query: string): void => set({ query }),
-    refreshGameList: (): void => debouncedRefresh()
-  }
-})
+export const useLibrarybarStore = create<LibrarybarStore>((set) => ({
+  query: '',
+  setQuery: (query: string): void => set({ query })
+}))
 
 type GameListAccordionStates = Record<
   string, // Accordion key
