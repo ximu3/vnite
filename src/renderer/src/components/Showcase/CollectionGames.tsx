@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { LazyLoadComponent, trackWindowScroll } from 'react-lazy-load-image-component'
@@ -15,7 +15,7 @@ import { useGameBatchEditorStore } from '~/components/GameBatchEditor/store'
 import { useConfigState } from '~/hooks'
 import { useGameCollectionState } from '~/hooks/useGameCollectionState'
 import { useGameCollectionStore } from '~/stores'
-import { sortGames, useVisibleGameIds } from '~/stores/game'
+import { useSortedGames, useVisibleGameIds } from '~/stores/game'
 import { cn } from '~/utils'
 import { GamePoster } from './posters/GamePoster'
 import { PlaceHolder } from './posters/PlaceHolder'
@@ -53,8 +53,11 @@ export function CollectionGamesComponent({
   const collections = useGameCollectionStore((state) => state.documents)
   const [nsfwFilterMode] = useConfigState('appearances.nsfwFilterMode')
   const games = useVisibleGameIds(collections[collectionId]?.games)
-  const sortedGames =
-    by === 'custom' ? games : sortGames({ by, order, secondary: secondarySort }, games)
+  const sort = useMemo(
+    () => (by === 'custom' ? null : { by, order, secondary: secondarySort }),
+    [by, order, secondarySort]
+  )
+  const sortedGames = useSortedGames(sort, games)
   const collectionName = collections[collectionId]?.name
 
   const [gap, setGap] = useState<number>(0)

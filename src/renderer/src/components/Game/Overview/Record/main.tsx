@@ -2,7 +2,6 @@ import { DEFAULT_PLAY_STATUS_ORDER } from '@appTypes/models/game'
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { eventBus } from '~/app/events'
-import { useLibrarybarStore } from '~/components/Librarybar/store'
 import { Popover, PopoverContent } from '~/components/ui/popover'
 import { useGameState } from '~/hooks'
 import { cn, formatStorageSize } from '~/utils'
@@ -20,7 +19,6 @@ export function Record({ gameId }: { gameId: string }): React.JSX.Element {
   const [playingTime] = useGameState(gameId, 'record.playTime')
   const [playStatus, setPlayStatus] = useGameState(gameId, 'record.playStatus')
   const [storageSize] = useGameState(gameId, 'record.storageSize')
-  const { refreshGameList } = useLibrarybarStore.getState()
   const setIsPlayTimeEditorDialogOpen = useGameDetailStore(
     (state) => state.setIsPlayTimeEditorDialogOpen
   )
@@ -30,7 +28,6 @@ export function Record({ gameId }: { gameId: string }): React.JSX.Element {
   const changePlayStatus = (status: typeof playStatus): void => {
     setPlayStatus(status)
     eventBus.emit('game:play-status-changed', { gameId, status }, { source: 'record' })
-    refreshGameList()
   }
 
   return (

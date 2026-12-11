@@ -1,5 +1,5 @@
 import { ActivitySquare, Calendar as CalendarIcon, Clock, Trophy } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Area, AreaChart, Bar, BarChart, Brush, CartesianGrid, XAxis, YAxis } from 'recharts'
 
@@ -17,6 +17,7 @@ import {
   getTotalplayTime,
   sortGames,
   useGameRegistry,
+  useGameSortDependencies,
   useNSFWFilteredGameIds
 } from '~/stores/game'
 import { getPlayTimeDistribution } from '~/stores/game/recordUtils'
@@ -38,17 +39,23 @@ export function RecordOverview(): React.JSX.Element {
   const playedDaysYearly = getPlayedDaysYearly(filteredGameIds)
 
   // Get all game sorting data, unlimited number of games
-  const allTimeGames = sortGames(
-    { by: 'record.playTime', order: 'desc', secondary: null },
-    filteredGameIds
-  ).filter((gameId) => getGamePlayTime(gameId) > 0)
-  const allScoreGames = sortGames(
-    { by: 'record.score', order: 'desc', secondary: null },
-    filteredGameIds
-  ).filter((gameId) => {
-    const game = gameMetaIndex[gameId]
-    return game?.scoreSource == null && typeof game?.score === 'number' && game.score >= 0
-  })
+  const sortDependencies = useGameSortDependencies()
+  const { allTimeGames, allScoreGames } = useMemo(
+    () => ({
+      allTimeGames: sortGames(
+        { by: 'record.playTime', order: 'desc', secondary: null },
+        filteredGameIds
+      ).filter((gameId) => getGamePlayTime(gameId) > 0),
+      allScoreGames: sortGames(
+        { by: 'record.score', order: 'desc', secondary: null },
+        filteredGameIds
+      ).filter((gameId) => {
+        const game = gameMetaIndex[gameId]
+        return game?.scoreSource == null && typeof game?.score === 'number' && game.score >= 0
+      })
+    }),
+    [filteredGameIds, gameMetaIndex, sortDependencies]
+  )
 
   // Card display only shows the top 5
   const topTimeGames = allTimeGames.slice(0, 5)

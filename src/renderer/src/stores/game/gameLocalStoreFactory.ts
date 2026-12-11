@@ -68,6 +68,8 @@ export function getGameLocalStore(gameId: string): GameLocalStore {
           useGameRegistry
             .getState()
             .updateGameMeta(gameId, { gamePath: currentData.path?.gamePath || '' })
+        } else if (path === 'utils.rootPath' || path === 'utils') {
+          useGameRegistry.getState().invalidateGameSort()
         }
 
         await syncTo('game-local', gameId, currentData)
@@ -117,6 +119,7 @@ export async function initializeGameLocalStores(
 export function deleteGameLocalStore(gameId: string): void {
   if (gameLocalStores[gameId]) {
     delete gameLocalStores[gameId]
+    useGameRegistry.getState().invalidateGameSort()
     console.log(`[Store] game local store ${gameId} deleted`)
   }
 }
