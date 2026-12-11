@@ -7,8 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { useConfigState, useGameState } from '~/hooks'
 import { getGamePlayTime, getGameStore, useGameRegistry } from '~/stores/game'
 import { cn } from '~/utils'
-import { GamePoster } from '../GamePoster'
-import { useScoreReportStore } from '../store'
+import { GamePoster } from './GamePoster'
+import { useScoreReportStore } from './store'
 
 interface GameScoreCardProps {
   gameId: string

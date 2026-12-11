@@ -2,34 +2,25 @@ import { useRouter, useSearch } from '@tanstack/react-router'
 import { CalendarIcon, ChevronLeft, ChevronRight, Clock, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, Sector, XAxis, YAxis } from 'recharts'
+import type { ValueType } from 'recharts/types/component/DefaultTooltipContent'
 
 import { Button } from '@ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@ui/chart'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@ui/dialog'
+import { Label } from '@ui/label'
 import { SettingsPopover } from '@ui/popover'
 import { ScrollArea } from '@ui/scroll-area'
 import { Switch } from '@ui/switch'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  Sector,
-  XAxis,
-  YAxis
-} from 'recharts'
-import type { ValueType } from 'recharts/types/component/DefaultTooltipContent'
 import { useConfigState } from '~/hooks'
 import { useNSFWFilteredGameIds } from '~/stores/game'
 import { getBusinessDateKey, getConfiguredDayBoundaryHour } from '~/stores/game/dayBoundaryUtils'
 import { getYearlyPlayData } from '~/stores/game/recordUtils'
-import { GameRankingItem } from './GameRankingItem'
-import { StatCard } from './StatCard'
+import { GameRankingItem } from '../components/GameRankingItem'
+import { StatCard } from '../components/StatCard'
+import { getLocalizedMonth } from '../utils'
+import { YearlyPlayTimeCard } from './YearlyPlayTimeCard'
 
 export function YearlyReport(): React.JSX.Element {
   const { t } = useTranslation('record')
@@ -62,10 +53,8 @@ export function YearlyReport(): React.JSX.Element {
     })
   }
 
-  const handleBarClick = (data: any): void => {
-    type MonthlyChartItem = (typeof monthlyChartData)[number]
-    const { originalMonth } = data.payload as MonthlyChartItem
-    const queryDate = new Date(selectedYear, originalMonth, 1, 23, 59, 59, 999)
+  const openMonthlyReport = (month: number): void => {
+    const queryDate = new Date(selectedYear, month, 1, 23, 59, 59, 999)
     const businessYear = getBusinessDateKey(queryDate, dayBoundaryHour).slice(0, 4)
 
     router.navigate({
@@ -80,17 +69,7 @@ export function YearlyReport(): React.JSX.Element {
   const handleDotClick = (data: any): void => {
     type MonthlyChartItem = (typeof monthlyDaysChartData)[number]
     const { originalMonth } = data.payload as MonthlyChartItem
-    const queryDate = new Date(selectedYear, originalMonth, 1, 23, 59, 59, 999)
-    const businessYear = getBusinessDateKey(queryDate, dayBoundaryHour).slice(0, 4)
-
-    router.navigate({
-      to: '/record',
-      search: {
-        tab: 'monthly',
-        date: queryDate.toISOString(),
-        year: businessYear
-      }
-    })
+    openMonthlyReport(originalMonth)
   }
 
   const yearData = useMemo(
@@ -118,34 +97,9 @@ export function YearlyReport(): React.JSX.Element {
     return () => window.removeEventListener('keydown', handleKey, { capture: true })
   }, [goToPreviousYear, goToNextYear])
 
-  // Month Name Localization
-  const getLocalizedMonth = (monthIndex: number): string => {
-    const monthKeys = [
-      'yearly.months.january',
-      'yearly.months.february',
-      'yearly.months.march',
-      'yearly.months.april',
-      'yearly.months.may',
-      'yearly.months.june',
-      'yearly.months.july',
-      'yearly.months.august',
-      'yearly.months.september',
-      'yearly.months.october',
-      'yearly.months.november',
-      'yearly.months.december'
-    ]
-    return t(monthKeys[monthIndex])
-  }
-
   // Preparing data for charts
-  const monthlyChartData = yearData.monthlyPlayTime.map((item) => ({
-    month: getLocalizedMonth(item.month),
-    playTime: item.playTime / 3600000, // Convert to hours
-    originalMonth: item.month
-  }))
-
   const monthlyDaysChartData = yearData.monthlyPlayDays.map((item) => ({
-    month: getLocalizedMonth(item.month),
+    month: getLocalizedMonth(item.month, 'yearly'),
     playDays: item.days,
     originalMonth: item.month
   }))
@@ -158,13 +112,6 @@ export function YearlyReport(): React.JSX.Element {
       color: `var(--chart-${(index % 5) + 1})` // Using shadcn's chart color variable
     }))
     .filter((item) => item.percentValue >= (hideLowPercentType ? 0.02 : 0))
-
-  const barChartConfig = {
-    playTime: {
-      label: t('yearly.stats.yearlyPlayTime'),
-      color: 'var(--primary)'
-    }
-  }
 
   const lineChartConfig = {
     playDays: {
@@ -241,7 +188,7 @@ export function YearlyReport(): React.JSX.Element {
           title={t('yearly.stats.mostPlayedMonth')}
           value={
             yearData.mostPlayedMonth
-              ? getLocalizedMonth(yearData.mostPlayedMonth.month)
+              ? getLocalizedMonth(yearData.mostPlayedMonth.month, 'yearly')
               : t('yearly.stats.noRecord')
           }
           description={
@@ -256,37 +203,11 @@ export function YearlyReport(): React.JSX.Element {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {/* Monthly Play Time Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('yearly.chart.monthlyPlayTime')}</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <ChartContainer config={barChartConfig} className="h-[300px] w-full">
-              <BarChart data={monthlyChartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={10} />
-                <YAxis tickLine={false} axisLine={false} tickMargin={10} />
-                <ChartTooltip
-                  content={(props) => (
-                    <ChartTooltipContent
-                      {...props}
-                      formatter={(value) => formatGameTime((value as number) * 3600000)}
-                      hideIndicator={false}
-                      color="var(--primary)"
-                    />
-                  )}
-                />
-                <Bar
-                  dataKey="playTime"
-                  fill="var(--primary)"
-                  onClick={handleBarClick}
-                  cursor="pointer"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
+        <YearlyPlayTimeCard
+          year={selectedYear}
+          months={yearData.monthlyPlayTime}
+          onMonthClick={openMonthlyReport}
+        />
         {/* Monthly Play Days Chart */}
         <Card>
           <CardHeader>
@@ -335,11 +256,11 @@ export function YearlyReport(): React.JSX.Element {
               <CardTitle>{t('yearly.chart.timeDistribution')}</CardTitle>
               <CardDescription>{t('yearly.chart.byGameType')}</CardDescription>
             </div>
-            <SettingsPopover className="flex justify-between">
-              <p className="text-sm font-medium text-foreground">
+            <SettingsPopover>
+              <Label className="justify-between gap-3 text-foreground">
                 {t('yearly.chart.hideLowPercentType')}
-              </p>
-              <Switch checked={hideLowPercentType} onCheckedChange={setHideLowPercentType} />
+                <Switch checked={hideLowPercentType} onCheckedChange={setHideLowPercentType} />
+              </Label>
             </SettingsPopover>
           </CardHeader>
           <CardContent className="pt-0">

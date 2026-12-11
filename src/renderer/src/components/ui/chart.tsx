@@ -251,7 +251,7 @@ function ChartTooltipContent({
                     )}
                     <div
                       className={cn(
-                        'flex flex-1 justify-between leading-none',
+                        'flex flex-1 justify-between gap-x-3 leading-none',
                         nestLabel ? 'items-end' : 'items-center'
                       )}
                     >
@@ -262,7 +262,7 @@ function ChartTooltipContent({
                         </span>
                       </div>
                       {item.value && (
-                        <span className="text-foreground font-mono font-medium tabular-nums">
+                        <span className="text-foreground font-mono font-medium whitespace-nowrap tabular-nums">
                           {item.value.toLocaleString()}
                         </span>
                       )}

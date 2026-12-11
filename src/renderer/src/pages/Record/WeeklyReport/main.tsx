@@ -35,8 +35,8 @@ import {
 } from '~/stores/game/dayBoundaryUtils'
 import { getWeeklyPlayData, parseLocalDate } from '~/stores/game/recordUtils'
 import { scrollToElement } from '~/utils'
-import { MergeIntervalSliderPopover } from './Config/MergeIntervalSliderPopover'
-import { GameRankingItem } from './GameRankingItem'
+import { GameRankingItem } from '../components/GameRankingItem'
+import { MergeIntervalSliderPopover } from './MergeIntervalSliderPopover'
 
 /**
  * Represents a row of data for the timeline chart.

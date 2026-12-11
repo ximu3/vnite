@@ -20,8 +20,8 @@ import {
   useNSFWFilteredGameIds
 } from '~/stores/game'
 import { getPlayTimeDistribution } from '~/stores/game/recordUtils'
-import { GameRankingItem } from './GameRankingItem'
-import { StatCard } from './StatCard'
+import { GameRankingItem } from '../components/GameRankingItem'
+import { StatCard } from '../components/StatCard'
 
 export function RecordOverview(): React.JSX.Element {
   const { t } = useTranslation('record')
