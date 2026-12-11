@@ -3,7 +3,7 @@ import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectio
 import { LazyLoadComponent, trackWindowScroll } from 'react-lazy-load-image-component'
 import { AccordionContent, AccordionItem, AccordionTrigger } from '~/components/ui/accordion'
 import { useConfigState } from '~/hooks'
-import { sortGames, useVisibleGameIds } from '~/stores/game'
+import { useSortedGames, useVisibleGameIds } from '~/stores/game'
 import { cn } from '~/utils'
 import { GameNav } from '../GameNav'
 import { GroupSortSummary } from './GroupSortSummary'
@@ -16,7 +16,7 @@ export function AllGameComponent({
 }): React.JSX.Element {
   const [sort] = useConfigState('game.gameList.sort')
   const visibleGameIds = useVisibleGameIds()
-  const games = sortGames(sort, visibleGameIds)
+  const games = useSortedGames(sort, visibleGameIds)
   const { t } = useTranslation('game')
 
   return (

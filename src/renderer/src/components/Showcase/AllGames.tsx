@@ -19,7 +19,7 @@ import { BatchGameNavCM } from '~/components/GameBatchEditor/BatchGameNavCM'
 import { selectIsBatchMode, useGameBatchEditorStore } from '~/components/GameBatchEditor/store'
 import { ContextMenu, ContextMenuTrigger } from '~/components/ui/context-menu'
 import { useConfigState } from '~/hooks'
-import { sortGames, useVisibleGameIds } from '~/stores/game'
+import { useSortedGames, useVisibleGameIds } from '~/stores/game'
 import { cn } from '~/utils'
 import {
   SHOWCASE_POSTER_CARD_WIDTH,
@@ -66,7 +66,7 @@ function observeScrollViewportOffset(
 export function AllGames(): React.JSX.Element {
   const [sort, setSort] = useConfigState('game.showcase.sort')
   const visibleGameIds = useVisibleGameIds()
-  const games = sortGames(sort, visibleGameIds)
+  const games = useSortedGames(sort, visibleGameIds)
   const { t } = useTranslation('game')
 
   const [gridLayoutState, setGridLayoutState] = useState<{
