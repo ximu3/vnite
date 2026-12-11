@@ -27,7 +27,7 @@ import {
   SHOWCASE_POSTER_MIN_COLUMN_GAP,
   SHOWCASE_POSTER_ROW_GAP
 } from './posterGridMetrics'
-import { GamePoster } from './posters/GamePoster'
+import { GamePosterContent } from './posters/GamePosterContent'
 
 function getScrollViewport(element: HTMLElement | null): HTMLDivElement | null {
   const viewport = element?.closest('[data-slot="scroll-area-viewport"]')
@@ -65,6 +65,7 @@ function observeScrollViewportOffset(
 
 export function AllGames(): React.JSX.Element {
   const [sort, setSort] = useConfigState('game.showcase.sort')
+  const [nsfwBlurLevel] = useConfigState('appearances.nsfwBlurLevel')
   const visibleGameIds = useVisibleGameIds()
   const games = useSortedGames(sort, visibleGameIds)
   const { t } = useTranslation('game')
@@ -277,14 +278,14 @@ export function AllGames(): React.JSX.Element {
                         {rowGameIds.map((gameId) => (
                           <div
                             key={gameId}
-                            className={cn('flex-shrink-0')}
+                            className="relative flex-shrink-0 overflow-visible select-none"
                             style={{ width: SHOWCASE_POSTER_CARD_WIDTH }}
                             onContextMenuCapture={() => {
                               pendingContextMenuGameIdRef.current = gameId
                               setContextMenuGameId(gameId)
                             }}
                           >
-                            <GamePoster gameId={gameId} disableContextMenu={true} />
+                            <GamePosterContent gameId={gameId} nsfwBlurLevel={nsfwBlurLevel} />
                           </div>
                         ))}
                         {Array.from({ length: fillerCount }, (_, fillerIndex) => (
