@@ -34,12 +34,14 @@ export const GameImage: React.FC<GameImageProps> = ({
   ...imgProps
 }) => {
   const [isLoaded, setIsLoaded] = useState(false)
-  const { getAttachmentInfo, setAttachmentError } = useAttachmentStore()
   const maskRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const [objectPosition, setObjectPosition] = useState('center')
 
-  const attachmentInfo = getAttachmentInfo('game', gameId, `images/${type}.webp`)
+  const attachmentId = `images/${type}.webp`
+  const attachmentInfo = useAttachmentStore(
+    (state) => state.attachments.game?.[gameId]?.[attachmentId]
+  )
 
   const blurClassMap: Record<'bigposter' | 'poster' | 'smallposter', string> = {
     bigposter: 'filter blur-[36px]',
@@ -48,13 +50,12 @@ export const GameImage: React.FC<GameImageProps> = ({
   }
 
   // If the image is known to have an error, return fallback directly
-  const attachmentUrl = `attachment://game/${gameId}/images/${type}.webp?t=${
-    attachmentInfo?.timestamp
-  }`
-
   if (attachmentInfo?.error) {
     return <>{fallback}</>
   }
+
+  const attachmentVersion = attachmentInfo ? `?t=${attachmentInfo.timestamp}` : ''
+  const attachmentUrl = `attachment://game/${gameId}/${attachmentId}${attachmentVersion}`
 
   const clearMaskOverlay = (): void => {
     if (maskRef.current) {
@@ -139,7 +140,7 @@ export const GameImage: React.FC<GameImageProps> = ({
           clearMaskOverlay()
         }}
         onError={(e) => {
-          setAttachmentError('game', gameId, `images/${type}.webp`, true)
+          useAttachmentStore.getState().setAttachmentError('game', gameId, attachmentId, true)
           setIsLoaded(false)
           onError?.(e)
           clearMaskOverlay()
