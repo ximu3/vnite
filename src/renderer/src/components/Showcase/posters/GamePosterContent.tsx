@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { memo, type MouseEvent } from 'react'
+import { memo, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NSFWBlurLevel } from '@appTypes/models'
@@ -43,7 +43,9 @@ function GamePosterOverlay({
         'absolute inset-x-0 bottom-0 h-full bg-accent/50',
         'transition-opacity duration-300 ease-in-out',
         'flex flex-col p-[10px] text-accent-foreground',
-        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+        isSelected
+          ? 'opacity-100'
+          : 'opacity-0 group-hover:opacity-100 starting:group-hover:opacity-0',
         'overflow-hidden'
       )}
     >
@@ -114,6 +116,10 @@ export const GamePosterContent = memo(function GamePosterContent({
   // Batch selection state and shared range-selection handling
   const isSelected = useGameBatchEditorStore((state) => !!state.selectedGamesMap[gameId])
 
+  // Range selection can activate a poster before its first hover.
+  const [hasActivated, setHasActivated] = useState(isSelected)
+  if (isSelected && !hasActivated) setHasActivated(true)
+
   // Modifier clicks select games; normal clicks keep the existing navigation.
   const { handleSelect, handleGameClick } = useGameSelection(gameId, {
     onNormalClick: () => navigateToGame(navigate, gameId, groupId || 'all')
@@ -128,6 +134,7 @@ export const GamePosterContent = memo(function GamePosterContent({
     <div
       className="flex flex-col items-center justify-center gap-[8px] cursor-pointer group"
       onClick={handleGameClick}
+      onMouseEnter={hasActivated ? undefined : () => setHasActivated(true)}
     >
       <div
         className={cn(
@@ -165,12 +172,14 @@ export const GamePosterContent = memo(function GamePosterContent({
         </HoverCardAnimation>
 
         {/* Hover overlay */}
-        <GamePosterOverlay
-          gameId={gameId}
-          groupId={groupId}
-          isSelected={isSelected}
-          onSelect={handleSelect}
-        />
+        {hasActivated && (
+          <GamePosterOverlay
+            gameId={gameId}
+            groupId={groupId}
+            isSelected={isSelected}
+            onSelect={handleSelect}
+          />
+        )}
       </div>
 
       <div className="text-xs text-foreground truncate cursor-pointer select-none hover:underline w-[148px] text-center decoration-foreground">
