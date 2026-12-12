@@ -1,9 +1,8 @@
-import { GAME_SORT_FIELDS } from '@appTypes/models'
+import { GAME_SORT_FIELDS, type NSFWBlurLevel } from '@appTypes/models'
 import { observeElementOffset, useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
 import { SeparatorDashed } from '@ui/separator-dashed'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { GameNavCM } from '~/components/contextMenu/GameNavCM'
 import { AddCollectionDialog } from '~/components/dialog/AddCollectionDialog'
 import { PlayTimeEditorDialog } from '~/components/Game/Config/ManageMenu/PlayTimeEditorDialog'
@@ -16,6 +15,7 @@ import {
 import { InformationDialog } from '~/components/Game/Overview/Information/InformationDialog'
 import { CalculateStorageSizeDialog } from '~/components/Game/Overview/Record/CalculateStorageSizeDialog'
 import { BatchGameNavCM } from '~/components/GameBatchEditor/BatchGameNavCM'
+import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { selectIsBatchMode, useGameBatchEditorStore } from '~/components/GameBatchEditor/store'
 import { ContextMenu, ContextMenuTrigger } from '~/components/ui/context-menu'
 import { useConfigState } from '~/hooks'
@@ -62,6 +62,55 @@ function observeScrollViewportOffset(
 
   return observeElementOffset(instance, cb)
 }
+
+// Reuse the cells of rows that stay in the virtual range while scrolling.
+const GamePosterRow = memo(function GamePosterRow({
+  gameIds,
+  columnCount,
+  height,
+  offset,
+  nsfwBlurLevel,
+  onPosterContextMenuCapture
+}: {
+  gameIds: string[]
+  columnCount: number
+  height: number
+  offset: number
+  nsfwBlurLevel: NSFWBlurLevel
+  onPosterContextMenuCapture: (gameId: string) => void
+}): React.JSX.Element {
+  const fillerCount = columnCount - gameIds.length
+
+  return (
+    <div
+      className={cn('absolute left-0 top-0 w-full')}
+      style={{ height, transform: `translateY(${offset}px)` }}
+    >
+      <div
+        className={cn('flex items-start justify-between')}
+        style={{ height: SHOWCASE_POSTER_ITEM_OUTER_HEIGHT }}
+      >
+        {gameIds.map((gameId) => (
+          <div
+            key={gameId}
+            className="relative flex-shrink-0 overflow-visible select-none"
+            style={{ width: SHOWCASE_POSTER_CARD_WIDTH }}
+            onContextMenuCapture={() => onPosterContextMenuCapture(gameId)}
+          >
+            <GamePosterContent gameId={gameId} nsfwBlurLevel={nsfwBlurLevel} />
+          </div>
+        ))}
+        {Array.from({ length: fillerCount }, (_, fillerIndex) => (
+          <div
+            key={`filler-${fillerIndex}`}
+            className={cn('pointer-events-none flex-shrink-0')}
+            style={{ width: SHOWCASE_POSTER_CARD_WIDTH }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+})
 
 export function AllGames(): React.JSX.Element {
   const [sort, setSort] = useConfigState('game.showcase.sort')
@@ -187,6 +236,11 @@ export function AllGames(): React.JSX.Element {
 
   const virtualRows = rowVirtualizer.getVirtualItems()
 
+  const handlePosterContextMenuCapture = useCallback((gameId: string) => {
+    pendingContextMenuGameIdRef.current = gameId
+    setContextMenuGameId(gameId)
+  }, [])
+
   // The shared trigger covers the whole grid area, so only allow the native
   // contextmenu event to reach Radix when a poster cell captured a game id.
   // Gap/blank-space right clicks are swallowed here instead of opening a menu.
@@ -196,50 +250,58 @@ export function AllGames(): React.JSX.Element {
     }
   }
 
-  return (
-    <GameSelectionProvider scopeId="showcase:all" orderedGameIds={games}>
-      <div className={cn('w-full flex flex-col gap-1')}>
-        <div className={cn('flex flex-row items-center gap-5 justify-center px-5')}>
-          <div className={cn('flex flex-row gap-5 items-center justify-center')}>
-            <div className={cn('text-accent-foreground select-none flex-shrink-0')}>
-              {t('showcase.sections.allGames')}
-            </div>
-            <div className={cn('flex flex-row gap-1 items-center justify-center select-none')}>
-              <div className={cn('text-sm')}>{t('showcase.sorting.title')}</div>
-              {/* Sort By */}
-              <GameSortFieldSelect
-                value={sort.by}
-                fields={GAME_SORT_FIELDS}
-                triggerClassName={cn('w-[130px] h-[26px] text-xs border-0')}
-                onValueChange={(by) => {
-                  void setSort({
-                    ...sort,
-                    by,
-                    secondary: sort.secondary?.by === by ? null : sort.secondary
-                  })
-                }}
-              />
-            </div>
-            {/* Toggle Order */}
-            <SortDirectionButton
-              order={sort.order}
-              className={cn('h-[26px] w-[26px] -ml-3')}
-              onOrderChange={(order) => {
-                void setSort({ ...sort, order })
-              }}
-            />
-            <SecondarySortControl
-              primaryBy={sort.by}
-              value={sort.secondary}
+  // Keep virtual row updates from re-rendering the sort controls and their menu items.
+  const sortControls = useMemo(
+    () => (
+      <div className={cn('flex flex-row items-center gap-5 justify-center px-5')}>
+        <div className={cn('flex flex-row gap-5 items-center justify-center')}>
+          <div className={cn('text-accent-foreground select-none flex-shrink-0')}>
+            {t('showcase.sections.allGames')}
+          </div>
+          <div className={cn('flex flex-row gap-1 items-center justify-center select-none')}>
+            <div className={cn('text-sm')}>{t('showcase.sorting.title')}</div>
+            {/* Sort By */}
+            <GameSortFieldSelect
+              value={sort.by}
               fields={GAME_SORT_FIELDS}
-              onValueChange={(secondary) => {
-                void setSort({ ...sort, secondary })
+              triggerClassName={cn('w-[130px] h-[26px] text-xs border-0')}
+              onValueChange={(by) => {
+                void setSort({
+                  ...sort,
+                  by,
+                  secondary: sort.secondary?.by === by ? null : sort.secondary
+                })
               }}
             />
           </div>
-
-          <SeparatorDashed className="border-border" />
+          {/* Toggle Order */}
+          <SortDirectionButton
+            order={sort.order}
+            className={cn('h-[26px] w-[26px] -ml-3')}
+            onOrderChange={(order) => {
+              void setSort({ ...sort, order })
+            }}
+          />
+          <SecondarySortControl
+            primaryBy={sort.by}
+            value={sort.secondary}
+            fields={GAME_SORT_FIELDS}
+            onValueChange={(secondary) => {
+              void setSort({ ...sort, secondary })
+            }}
+          />
         </div>
+
+        <SeparatorDashed className="border-border" />
+      </div>
+    ),
+    [sort, setSort, t]
+  )
+
+  return (
+    <GameSelectionProvider scopeId="showcase:all" orderedGameIds={games}>
+      <div className={cn('w-full flex flex-col gap-1')}>
+        {sortControls}
 
         {/* Game List Container */}
         <div ref={gridOuterRef} className={cn('w-full pt-3 pl-5 pr-5 pb-6')}>
@@ -258,45 +320,16 @@ export function AllGames(): React.JSX.Element {
                   const rowGameIds = rows[virtualRow.index]
                   if (!rowGameIds) return null
 
-                  const fillerCount = columnCount - rowGameIds.length
-
                   return (
-                    <div
+                    <GamePosterRow
                       key={virtualRow.key}
-                      className={cn('absolute left-0 top-0 w-full')}
-                      style={{
-                        height: virtualRow.size,
-                        transform: `translateY(${
-                          virtualRow.start - rowVirtualizer.options.scrollMargin
-                        }px)`
-                      }}
-                    >
-                      <div
-                        className={cn('flex items-start justify-between')}
-                        style={{ height: SHOWCASE_POSTER_ITEM_OUTER_HEIGHT }}
-                      >
-                        {rowGameIds.map((gameId) => (
-                          <div
-                            key={gameId}
-                            className="relative flex-shrink-0 overflow-visible select-none"
-                            style={{ width: SHOWCASE_POSTER_CARD_WIDTH }}
-                            onContextMenuCapture={() => {
-                              pendingContextMenuGameIdRef.current = gameId
-                              setContextMenuGameId(gameId)
-                            }}
-                          >
-                            <GamePosterContent gameId={gameId} nsfwBlurLevel={nsfwBlurLevel} />
-                          </div>
-                        ))}
-                        {Array.from({ length: fillerCount }, (_, fillerIndex) => (
-                          <div
-                            key={`all-games-row-${virtualRow.index}-filler-${fillerIndex}`}
-                            className={cn('pointer-events-none flex-shrink-0')}
-                            style={{ width: SHOWCASE_POSTER_CARD_WIDTH }}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                      gameIds={rowGameIds}
+                      columnCount={columnCount}
+                      height={virtualRow.size}
+                      offset={virtualRow.start - rowVirtualizer.options.scrollMargin}
+                      nsfwBlurLevel={nsfwBlurLevel}
+                      onPosterContextMenuCapture={handlePosterContextMenuCapture}
+                    />
                   )
                 })}
               </div>
