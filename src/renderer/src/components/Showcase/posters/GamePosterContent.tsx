@@ -145,7 +145,6 @@ export const GamePosterContent = memo(function GamePosterContent({
             gameId={gameId}
             type="cover"
             blur={nsfw && nsfwBlurLevel >= NSFWBlurLevel.BlurImage}
-            initialMask={true}
             blurType="poster"
             alt={gameId}
             className={cn(
