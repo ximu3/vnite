@@ -158,6 +158,13 @@ function createWindow(): void {
   }
 }
 
+// Chromium 135 enables the fix for double decoding of downscaled images by default.
+// Our pinned Electron version bundles Chromium 134, so we enable the fix manually.
+// https://crbug.com/376304003
+const enabledFeatures = new Set(app.commandLine.getSwitchValue('enable-features').split(','))
+enabledFeatures.add('PreserveDiscardableImageMapQuality')
+app.commandLine.appendSwitch('enable-features', [...enabledFeatures].filter(Boolean).join(','))
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'attachment',
