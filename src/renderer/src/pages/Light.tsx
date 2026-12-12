@@ -29,7 +29,6 @@ export function Light(): React.JSX.Element {
   const { pathname } = useLocation()
   const [gameId, setGameId] = useState<string>('')
   const [imageUrl, setImageUrl] = useState<string>('')
-  const { getAttachmentInfo, setAttachmentError } = useAttachmentStore()
   const getGameCollectionValue = useGameCollectionStore((state) => state.getGameCollectionValue)
   const collections = useGameCollectionStore((state) => state.documents)
   const gameMetaIndex = useGameRegistry((state) => state.gameMetaIndex)
@@ -51,6 +50,15 @@ export function Light(): React.JSX.Element {
   const [showHeaderImage] = useConfigState('appearances.gameDetail.showHeaderImage')
   const [gameGlassBackgroundImage] = useConfigState('appearances.gameDetail.glassBackgroundImage')
 
+  const backgroundInfo = useAttachmentStore((state) => {
+    if (imageUrl.startsWith('attachment://game/')) {
+      return state.attachments.game?.[gameId]?.[`images/${gameGlassBackgroundImage}.webp`]
+    }
+    return customBackground
+      ? state.attachments.config?.media?.[`background-${isDark ? 'dark' : 'light'}.webp`]
+      : undefined
+  })
+
   useEffect(() => {
     // Set initial background based on the current theme
     if (isDark) {
@@ -63,11 +71,13 @@ export function Light(): React.JSX.Element {
   }, [isDark, darkGlassBlur, darkGlassOpacity, lightGlassBlur, lightGlassOpacity])
 
   const getGameBackgroundUrl = (id: string): string => {
+    const { getAttachmentInfo } = useAttachmentStore.getState()
     const info = getAttachmentInfo('game', id, `images/${gameGlassBackgroundImage}.webp`)
     return `attachment://game/${id}/images/${gameGlassBackgroundImage}.webp?t=${info?.timestamp}`
   }
 
   const getCustomBackgroundUrl = (): string => {
+    const { getAttachmentInfo } = useAttachmentStore.getState()
     const info = getAttachmentInfo(
       'config',
       'media',
@@ -197,7 +207,8 @@ export function Light(): React.JSX.Element {
     customBackground,
     isDark,
     refreshId,
-    getAttachmentInfo
+    gameGlassBackgroundImage,
+    backgroundInfo
   ])
 
   // Update CSS variables for glass effect
@@ -241,6 +252,7 @@ export function Light(): React.JSX.Element {
                 blur={nsfw && nsfwBlurLevel >= NSFWBlurLevel.BlurImage}
                 duration={500}
                 onError={() => {
+                  const { setAttachmentError } = useAttachmentStore.getState()
                   if (customBackground) {
                     setAttachmentError('config', 'media', 'background.webp', true)
                   } else {
@@ -273,6 +285,7 @@ export function Light(): React.JSX.Element {
         className="w-full h-full"
         duration={500}
         onError={() => {
+          const { setAttachmentError } = useAttachmentStore.getState()
           if (customBackground) {
             setAttachmentError(
               'config',

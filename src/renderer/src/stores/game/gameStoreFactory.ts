@@ -1,4 +1,4 @@
-import { DEFAULT_GAME_VALUES, gameDoc } from '@appTypes/models'
+import { DEFAULT_GAME_VALUES, GAME_SORT_FIELDS, gameDoc } from '@appTypes/models'
 import { getValueByPath, setValueByPath } from '@appUtils'
 import type { Get, Paths } from 'type-fest'
 import { create, StoreApi, UseBoundStore } from 'zustand'
@@ -106,6 +106,16 @@ export function getGameStore(gameId: string): GameStore {
         ]
         if (metaFields.includes(path as string)) {
           useGameRegistry.getState().updateGameMeta(gameId, extractMetaInfo(currentData))
+        } else if (
+          GAME_SORT_FIELDS.some(
+            (field) =>
+              path === field ||
+              field.startsWith(`${path}.`) ||
+              path.startsWith(`${field}.`) ||
+              path.startsWith(`${field}[`)
+          )
+        ) {
+          useGameRegistry.getState().invalidateGameSort()
         }
 
         await syncTo('game', gameId, currentData)

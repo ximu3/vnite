@@ -1,8 +1,4 @@
-import { NSFWBlurLevel } from '@appTypes/models'
-import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { HoverCardAnimation } from '~/components/animations/HoverCard'
 import { GameNavCM } from '~/components/contextMenu/GameNavCM'
 import { AddCollectionDialog } from '~/components/dialog/AddCollectionDialog'
 import { PlayTimeEditorDialog } from '~/components/Game/Config/ManageMenu/PlayTimeEditorDialog'
@@ -11,14 +7,11 @@ import { InformationDialog } from '~/components/Game/Overview/Information/Inform
 import { CalculateStorageSizeDialog } from '~/components/Game/Overview/Record/CalculateStorageSizeDialog'
 import { BatchGameNavCM } from '~/components/GameBatchEditor/BatchGameNavCM'
 import { selectIsBatchMode, useGameBatchEditorStore } from '~/components/GameBatchEditor/store'
-import { useGameSelection } from '~/components/GameBatchEditor/useGameSelection'
 import { useDragContext } from '~/components/Showcase/CollectionGames'
 import { ContextMenu, ContextMenuTrigger } from '~/components/ui/context-menu'
-import { GameImage } from '~/components/ui/game-image'
-import { useConfigState, useGameState } from '~/hooks'
-import { useRunningGames } from '~/pages/Library/store'
+import { useConfigState } from '~/hooks'
 import { useGameCollectionStore, useGameRegistry } from '~/stores/game'
-import { cn, navigateToGame } from '~/utils'
+import { cn } from '~/utils'
 import {
   attachClosestEdge,
   calPreviewOffset,
@@ -33,7 +26,7 @@ import {
   type Edge,
   type PreviewState
 } from '~/utils/dnd-utills'
-import { PlayButton } from './PlayButton'
+import { GamePosterContent } from './GamePosterContent'
 
 function Preview({
   title,
@@ -66,8 +59,7 @@ export function GamePoster({
   dragScenario,
   parentGap = 0,
   position = 'center',
-  showRemoveFromRecent = false,
-  disableContextMenu = false
+  showRemoveFromRecent = false
 }: {
   gameId: string
   groupId?: string
@@ -76,43 +68,22 @@ export function GamePoster({
   parentGap?: number
   position?: 'right' | 'left' | 'center'
   showRemoveFromRecent?: boolean
-  disableContextMenu?: boolean
 }): React.JSX.Element {
-  const navigate = useNavigate()
-  const gameData = useGameRegistry((state) => state.gameMetaIndex[gameId])
-  const runningGames = useRunningGames((state) => state.runningGames)
+  const gameName = useGameRegistry((state) => state.gameMetaIndex[gameId]?.name ?? '')
+  const [nsfwBlurLevel] = useConfigState('appearances.nsfwBlurLevel')
   const reorderGamesInCollection = useGameCollectionStore((state) => state.reorderGamesInCollection)
   const collectionId = groupId?.split(':')[1]
-  const [playTime] = useGameState(gameId, 'record.playTime')
-  const [gameName] = useGameState(gameId, 'metadata.name')
-  const [nsfw] = useGameState(gameId, 'apperance.nsfw')
-  const [nsfwBlurLevel] = useConfigState('appearances.nsfwBlurLevel')
   const [isAddCollectionDialogOpen, setIsAddCollectionDialogOpen] = useState(false)
   const [isPlayTimeEditorDialogOpen, setIsPlayTimeEditorDialogOpen] = useState(false)
   const [isInformationDialogOpen, setIsInformationDialogOpen] = useState(false)
   const [isPropertiesDialogOpen, setIsPropertiesDialogOpen] = useState(false)
   const [isStorageSizeDialogOpen, setIsStorageSizeDialogOpen] = useState(false)
-  const { t } = useTranslation('game')
   const { setIsDraggingGlobal } = useDragContext()
   const ref_ = useRef<HTMLDivElement>(null)
   const [closestEdge, setClosestEdge] = useState<Edge | null>(null)
   const [dragging, setDragging] = useState<boolean>(false)
   const [previewState, setPreviewState] = useState<PreviewState>({ type: 'idle' })
-  const [showPlayButtonOnPoster] = useConfigState('appearances.showcase.showPlayButtonOnPoster')
-
-  const name = gameData?.name ?? ''
-  const stringToBase64 = (str: string): string =>
-    btoa(String.fromCharCode(...new TextEncoder().encode(str)))
-  const obfuscatedName = stringToBase64(name).slice(0, name.length)
-
-  // Batch selection state and shared range-selection handling
-  const isSelected = useGameBatchEditorStore((state) => !!state.selectedGamesMap[gameId])
   const isBatchMode = useGameBatchEditorStore(selectIsBatchMode)
-
-  // Modifier clicks select games; normal clicks keep the existing navigation.
-  const { handleSelect, handleGameClick } = useGameSelection(gameId, {
-    onNormalClick: () => navigateToGame(navigate, gameId, groupId || 'all')
-  })
 
   useEffect(() => {
     if (!dragScenario || !collectionId) return
@@ -184,126 +155,19 @@ export function GamePoster({
 
   const posterBody = (
     <div className="relative">
-      <div
-        className="flex flex-col items-center justify-center gap-[8px] cursor-pointer group"
-        onClick={handleGameClick}
-      >
-        <div
-          className={cn(
-            'rounded-lg shadow-md',
-            'transition-all duration-300 ease-in-out',
-            isSelected
-              ? 'ring-2 ring-primary'
-              : 'ring-0 ring-border group-hover:ring-2 group-hover:ring-primary',
-            'relative overflow-hidden group'
-          )}
-        >
-          <HoverCardAnimation>
-            <GameImage
-              draggable="false"
-              gameId={gameId}
-              type="cover"
-              blur={nsfw && nsfwBlurLevel >= NSFWBlurLevel.BlurImage}
-              initialMask={true}
-              blurType="poster"
-              alt={gameId}
-              className={cn(
-                'w-[148px] aspect-[2/3] cursor-pointer select-none object-cover rounded-lg',
-                className
-              )}
-              fallback={
-                <div
-                  className={cn(
-                    'w-[148px] aspect-[2/3] cursor-pointer object-cover flex items-center justify-center bg-muted/50',
-                    className
-                  )}
-                >
-                  <div className="p-1 font-bold truncate select-none">{gameName}</div>
-                </div>
-              }
-            />
-          </HoverCardAnimation>
-
-          {/* Hover overlay */}
-          <div
-            className={cn(
-              'absolute inset-x-0 bottom-0 h-full bg-accent/50',
-              'transition-opacity duration-300 ease-in-out',
-              'flex flex-col p-[10px] text-accent-foreground',
-              isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-              'overflow-hidden'
-            )}
-          >
-            {/* Multi-select dot */}
-            <div
-              className={cn(
-                'absolute left-2 top-2 shadow-md z-20 rounded-full w-4 h-4 flex items-center justify-center cursor-pointer',
-                'transition-colors duration-200',
-                isSelected ? 'bg-primary text-primary-foreground' : 'bg-muted/70 hover:bg-muted/90'
-              )}
-              onClick={handleSelect}
-            >
-              {isSelected && <span className="icon-[mdi--check] w-3 h-3" />}
-            </div>
-
-            {/* Play button */}
-            <div className="absolute inset-0 flex items-center justify-center flex-grow">
-              {showPlayButtonOnPoster && !isSelected && (
-                <PlayButton
-                  type={runningGames.includes(gameId) ? 'stop' : 'play'}
-                  gameId={gameId}
-                  groupId={groupId}
-                />
-              )}
-            </div>
-
-            {/* Game info */}
-            <div className="flex flex-col gap-2 mt-auto text-xs font-semibold select-none">
-              {/* Play time */}
-              <div className="flex flex-row items-center justify-start gap-2">
-                <span className="icon-[mdi--access-time] w-4 h-4"></span>
-                <div>
-                  {playTime
-                    ? t('utils:format.gameTime', { time: playTime })
-                    : t('showcase.gameCard.noPlayRecord')}
-                </div>
-              </div>
-
-              {/* Last run time */}
-              <div className="flex flex-row items-center justify-start gap-2">
-                <span className="icon-[mdi--calendar-blank-outline] w-4 h-4"></span>
-                <div>
-                  {gameData?.lastRunDate
-                    ? t('utils:format.niceDate', {
-                        date: new Date(gameData.lastRunDate)
-                      })
-                    : t('showcase.gameCard.neverRun')}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="text-xs text-foreground truncate cursor-pointer select-none hover:underline w-[148px] text-center decoration-foreground">
-          {nsfw && nsfwBlurLevel >= NSFWBlurLevel.BlurImageAndTitle ? (
-            <>
-              <span className="block group-hover:hidden truncate">{obfuscatedName}</span>
-              <span className="hidden group-hover:block truncate">{name}</span>
-            </>
-          ) : (
-            name
-          )}
-        </div>
-      </div>
+      <GamePosterContent
+        gameId={gameId}
+        nsfwBlurLevel={nsfwBlurLevel}
+        groupId={groupId}
+        className={className}
+      />
     </div>
   )
 
   return (
     <div ref={ref_} className="relative overflow-visible select-none">
       {dragging ? (
-        <Preview title={gameData?.name ?? ''} transparentBackground={true} />
-      ) : disableContextMenu ? (
-        posterBody
+        <Preview title={gameName} transparentBackground={true} />
       ) : (
         <ContextMenu>
           <ContextMenuTrigger asChild>{posterBody}</ContextMenuTrigger>
@@ -360,7 +224,7 @@ export function GamePoster({
         />
       )}
       {previewState.type === 'preview'
-        ? createPortal(<Preview title={gameData?.name ?? ''} />, previewState.container)
+        ? createPortal(<Preview title={gameName} />, previewState.container)
         : null}
     </div>
   )

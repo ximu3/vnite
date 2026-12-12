@@ -1,10 +1,17 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@ui/accordion'
 import { ScrollArea } from '@ui/scroll-area'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { LazyLoadComponent, trackWindowScroll } from 'react-lazy-load-image-component'
 import { useConfigState } from '~/hooks'
-import { filterGames, getAllValuesInKey, sortGames, useVisibleGameIds } from '~/stores/game'
+import {
+  filterGames,
+  getAllValuesInKey,
+  sortGames,
+  useGameSortDependencies,
+  useVisibleGameIds
+} from '~/stores/game'
 import { cn } from '~/utils'
 import { GameNav } from '../GameNav'
 import { useGameListStore, usePlayStatusOrderStore } from '../store'
@@ -23,8 +30,20 @@ export function PlayStatusGamesComponent({
   const playStatusOrder = usePlayStatusOrderStore((s) => s.playStatusOrder)
   const visibleGameIds = useVisibleGameIds()
 
-  const fields_tmp = getAllValuesInKey('record.playStatus', visibleGameIds)
-  const fields = playStatusOrder.filter((item) => fields_tmp.includes(item))
+  const sortDependencies = useGameSortDependencies()
+  const groups = useMemo(() => {
+    const statuses = getAllValuesInKey('record.playStatus', visibleGameIds)
+    return playStatusOrder
+      .filter((status) => statuses.includes(status))
+      .map((field) => {
+        const gameIds = filterGames({ 'record.playStatus': [field] }, visibleGameIds)
+        return {
+          field,
+          gameIds,
+          sortedGameIds: gameIds.length > 0 ? sortGames(sort, gameIds) : gameIds
+        }
+      })
+  }, [playStatusOrder, visibleGameIds, sort, sortDependencies])
 
   const setOpenValues = useGameListStore((s) => s.setOpenValues)
   const openValues = useGameListStore((s) => s.getOpenValues('record.playStatus'))
@@ -36,7 +55,7 @@ export function PlayStatusGamesComponent({
 
   return (
     <ScrollArea className={cn('w-full h-full pr-3 -mr-3 pt-1 pb-1')}>
-      {fields.length > 0 ? (
+      {groups.length > 0 ? (
         <Accordion
           key={`record.playStatus`}
           value={openValues}
@@ -47,10 +66,8 @@ export function PlayStatusGamesComponent({
           {/* Recent Games */}
           <RecentGames />
           {/* Split games into their respective play status */}
-          {fields.map((field) => {
-            const gameIds = filterGames({ ['record.playStatus']: [field] }, visibleGameIds)
+          {groups.map(({ field, gameIds, sortedGameIds }) => {
             if (gameIds.length === 0) return <></>
-            const sortedGameIds = sortGames(sort, gameIds)
 
             return (
               <AccordionItem key={field} value={field}>

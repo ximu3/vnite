@@ -1,0 +1,348 @@
+diff --git a/smartcrop.js b/smartcrop.js
+index d1d5312c02a61f4ad59215fe575b54751f426ffa..cf244b172ed577ab202a013acda80380c47ab40a 100644
+--- a/smartcrop.js
++++ b/smartcrop.js
+@@ -24,6 +24,16 @@
+  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  */
+ 
++/*
++ * Vnite patches
++ * #1: Compute lightness once per pixel for edge, skin, and saturation detection.
++ * #2: Compute lightness, skin, and saturation in one pass with early brightness checks.
++ * #3: Reuse relative importance weights across aligned, same-size crop candidates.
++ * #4: Reuse per-cell scoring terms across crop candidates.
++ * #6: Prepare constant values before color detection and scoring loops.
++ * #7: Optimize edge detection: split loops and reduce lightness reads.
++ */
++
+ (function() {
+   'use strict';
+ 
+@@ -172,81 +182,86 @@
+     return true;
+   };
+ 
+-  function edgeDetect(i, o) {
+-    var id = i.data;
++  // Vnite patch #1
++  // Vnite patch #7
++  function edgeDetect(i, o, lightnessByPixel) {
+     var od = o.data;
+     var w = i.width;
+     var h = i.height;
+ 
+     for (var y = 0; y < h; y++) {
+-      for (var x = 0; x < w; x++) {
+-        var p = (y * w + x) * 4;
+-        var lightness;
+-
+-        if (x === 0 || x >= w - 1 || y === 0 || y >= h - 1) {
+-          lightness = sample(id, p);
+-        } else {
+-          lightness =
+-            sample(id, p) * 4 -
+-            sample(id, p - w * 4) -
+-            sample(id, p - 4) -
+-            sample(id, p + 4) -
+-            sample(id, p + w * 4);
++      var rowStart = y * w;
++      var rowEnd = rowStart + w;
++      if (w < 3 || y === 0 || y === h - 1) {
++        for (var pixel = rowStart; pixel < rowEnd; pixel++) {
++          od[pixel * 4 + 1] = lightnessByPixel[pixel];
+         }
++        continue;
++      }
+ 
+-        od[p + 1] = lightness;
++      var left = lightnessByPixel[rowStart];
++      var center = lightnessByPixel[rowStart + 1];
++      od[rowStart * 4 + 1] = left;
++      for (var pixel = rowStart + 1; pixel < rowEnd - 1; pixel++) {
++        var right = lightnessByPixel[pixel + 1];
++        var detail =
++          center * 4 - lightnessByPixel[pixel - w] - left - right - lightnessByPixel[pixel + w];
++        od[pixel * 4 + 1] = detail;
++        left = center;
++        center = right;
+       }
++      od[(rowEnd - 1) * 4 + 1] = center;
+     }
+   }
+ 
+-  function skinDetect(options, i, o) {
++  // Vnite patch #2
++  function colorDetect(options, i, o, lightnessByPixel) {
+     var id = i.data;
+     var od = o.data;
+-    var w = i.width;
+-    var h = i.height;
+-
+-    for (var y = 0; y < h; y++) {
+-      for (var x = 0; x < w; x++) {
+-        var p = (y * w + x) * 4;
+-        var lightness = cie(id[p], id[p + 1], id[p + 2]) / 255;
+-        var skin = skinColor(options, id[p], id[p + 1], id[p + 2]);
+-        var isSkinColor = skin > options.skinThreshold;
+-        var isSkinBrightness =
+-          lightness >= options.skinBrightnessMin &&
+-          lightness <= options.skinBrightnessMax;
+-        if (isSkinColor && isSkinBrightness) {
+-          od[p] =
+-            (skin - options.skinThreshold) *
+-            (255 / (1 - options.skinThreshold));
+-        } else {
+-          od[p] = 0;
++    // Vnite patch #6
++    var skinBrightnessMax = options.skinBrightnessMax;
++    var skinBrightnessMin = options.skinBrightnessMin;
++    var saturationBrightnessMax = options.saturationBrightnessMax;
++    var saturationBrightnessMin = options.saturationBrightnessMin;
++    var skinThreshold = options.skinThreshold;
++    var saturationThreshold = options.saturationThreshold;
++    var skinScale = 255 / (1 - skinThreshold);
++    var saturationScale = 255 / (1 - saturationThreshold);
++    var skinR = options.skinColor[0];
++    var skinG = options.skinColor[1];
++    var skinB = options.skinColor[2];
++
++    for (var pixel = 0; pixel < lightnessByPixel.length; pixel++) {
++      var p = pixel * 4;
++      var r = id[p];
++      var g = id[p + 1];
++      var b = id[p + 2];
++
++      var rawLightness = cie(r, g, b);
++      // Vnite patch #1
++      lightnessByPixel[pixel] = rawLightness;
++      var lightness = rawLightness / 255;
++      // Vnite patch #2
++      // Vnite patch #6
++      var isSkinBrightness =
++        lightness <= skinBrightnessMax && lightness >= skinBrightnessMin;
++      var isSaturationBrightness =
++        lightness <= saturationBrightnessMax && lightness >= saturationBrightnessMin;
++      if (!isSkinBrightness && !isSaturationBrightness) continue;
++
++      if (isSkinBrightness) {
++        // Vnite patch #6
++        var skin = skinColor(r, g, b, skinR, skinG, skinB);
++        if (skin > skinThreshold) {
++          // Vnite patch #6
++          od[p] = (skin - skinThreshold) * skinScale;
+         }
+       }
+-    }
+-  }
+-
+-  function saturationDetect(options, i, o) {
+-    var id = i.data;
+-    var od = o.data;
+-    var w = i.width;
+-    var h = i.height;
+-    for (var y = 0; y < h; y++) {
+-      for (var x = 0; x < w; x++) {
+-        var p = (y * w + x) * 4;
+-
+-        var lightness = cie(id[p], id[p + 1], id[p + 2]) / 255;
+-        var sat = saturation(id[p], id[p + 1], id[p + 2]);
+-
+-        var acceptableSaturation = sat > options.saturationThreshold;
+-        var acceptableLightness =
+-          lightness >= options.saturationBrightnessMin &&
+-          lightness <= options.saturationBrightnessMax;
+-        if (acceptableLightness && acceptableSaturation) {
+-          od[p + 2] =
+-            (sat - options.saturationThreshold) *
+-            (255 / (1 - options.saturationThreshold));
+-        } else {
+-          od[p + 2] = 0;
++      if (isSaturationBrightness) {
++        var sat = saturation(r, g, b);
++        if (sat > saturationThreshold) {
++          // Vnite patch #6
++          od[p + 2] = (sat - saturationThreshold) * saturationScale;
+         }
+       }
+     }
+@@ -303,7 +318,8 @@
+     return results;
+   }
+ 
+-  function score(options, output, crop) {
++  // Vnite patch #3
++  function score(options, output, crop, importanceGrid, scoreTerms) {
+     var result = {
+       detail: 0,
+       saturation: 0,
+@@ -318,19 +334,44 @@
+     var outputHeightDownSample = output.height * downSample;
+     var outputWidthDownSample = output.width * downSample;
+     var outputWidth = output.width;
+-
+-    for (var y = 0; y < outputHeightDownSample; y += downSample) {
+-      for (var x = 0; x < outputWidthDownSample; x += downSample) {
++    var gridWidth = importanceGrid ? importanceGrid.width : 0;
++    var gridHeight = importanceGrid ? importanceGrid.height : 0;
++    var weights = importanceGrid ? importanceGrid.weights : null;
++    // Vnite patch #6
++    var outsideImportance = options.outsideImportance;
++    var cropColumn = crop.x / downSample;
++    var cropRow = crop.y / downSample;
++
++    for (var y = 0, row = 0; y < outputHeightDownSample; y += downSample, row++) {
++      var relativeRow = row - cropRow;
++      var insideGridRow = relativeRow >= 0 && relativeRow < gridHeight;
++      var gridRowOffset = relativeRow * gridWidth;
++      for (var x = 0, column = 0; x < outputWidthDownSample; x += downSample, column++) {
+         var p =
+           (~~(y * invDownSample) * outputWidth + ~~(x * invDownSample)) * 4;
+-        var i = importance(options, crop, x, y);
+-        var detail = od[p + 1] / 255;
+-
+-        result.skin += (od[p] / 255) * (detail + options.skinBias) * i;
+-        result.detail += detail * i;
+-        result.saturation +=
+-          (od[p + 2] / 255) * (detail + options.saturationBias) * i;
+-        result.boost += (od[p + 3] / 255) * i;
++        var i;
++        if (weights) {
++          var relativeColumn = column - cropColumn;
++          i = insideGridRow && relativeColumn >= 0 && relativeColumn < gridWidth
++            ? weights[gridRowOffset + relativeColumn]
++            : outsideImportance;
++        } else {
++          i = importance(options, crop, x, y);
++        }
++        // Vnite patch #4
++        if (scoreTerms) {
++          result.skin += scoreTerms[p] * i;
++          result.detail += scoreTerms[p + 1] * i;
++          result.saturation += scoreTerms[p + 2] * i;
++          result.boost += scoreTerms[p + 3] * i;
++        } else {
++          var detail = od[p + 1] / 255;
++          result.skin += (od[p] / 255) * (detail + options.skinBias) * i;
++          result.detail += detail * i;
++          result.saturation +=
++            (od[p + 2] / 255) * (detail + options.saturationBias) * i;
++          result.boost += (od[p + 3] / 255) * i;
++        }
+       }
+     }
+ 
+@@ -343,6 +384,20 @@
+     return result;
+   }
+ 
++  // Vnite patch #4
++  function createScoreTerms(options, output) {
++    var data = output.data;
++    var terms = new Float64Array(data.length);
++    for (var p = 0; p < data.length; p += 4) {
++      var detail = data[p + 1] / 255;
++      terms[p] = (data[p] / 255) * (detail + options.skinBias);
++      terms[p + 1] = detail;
++      terms[p + 2] = (data[p + 2] / 255) * (detail + options.saturationBias);
++      terms[p + 3] = data[p + 3] / 255;
++    }
++    return terms;
++  }
++
+   function importance(options, crop, x, y) {
+     if (
+       crop.x > x ||
+@@ -368,11 +423,45 @@
+   }
+   smartcrop.importance = importance;
+ 
+-  function skinColor(options, r, g, b) {
++  // Vnite patch #3
++  function createImportanceGrid(options, crops) {
++    var cellSize = options.scoreDownSample;
++    if (
++      crops.length < 2 || options.minScale !== options.maxScale ||
++      !Number.isSafeInteger(cellSize) || cellSize < 1 ||
++      !Number.isSafeInteger(options.step) || options.step < cellSize ||
++      options.step % cellSize !== 0
++    ) {
++      return null;
++    }
++
++    var crop = crops[0];
++    if (
++      !Number.isSafeInteger(crop.width) || crop.width < 1 ||
++      !Number.isSafeInteger(crop.height) || crop.height < 1
++    ) {
++      return null;
++    }
++
++    var width = Math.ceil(crop.width / cellSize);
++    var height = Math.ceil(crop.height / cellSize);
++    var weights = new Float64Array(width * height);
++    for (var row = 0; row < height; row++) {
++      for (var column = 0; column < width; column++) {
++        weights[row * width + column] = importance(
++          options, crop, crop.x + column * cellSize, crop.y + row * cellSize
++        );
++      }
++    }
++    return { width: width, height: height, weights: weights };
++  }
++
++  // Vnite patch #6
++  function skinColor(r, g, b, skinR, skinG, skinB) {
+     var mag = sqrt(r * r + g * g + b * b);
+-    var rd = r / mag - options.skinColor[0];
+-    var gd = g / mag - options.skinColor[1];
+-    var bd = b / mag - options.skinColor[2];
++    var rd = r / mag - skinR;
++    var gd = g / mag - skinG;
++    var bd = b / mag - skinB;
+     var d = sqrt(rd * rd + gd * gd + bd * bd);
+     return 1 - d;
+   }
+@@ -380,10 +469,12 @@
+   function analyse(options, input) {
+     var result = {};
+     var output = new ImgData(input.width, input.height);
+-
+-    edgeDetect(input, output);
+-    skinDetect(options, input, output);
+-    saturationDetect(options, input, output);
++    // Vnite patch #1
++    var lightnessByPixel = new Float64Array(input.width * input.height);
++    // Vnite patch #2
++    // colorDetect fills lightnessByPixel for edgeDetect to reuse.
++    colorDetect(options, input, output, lightnessByPixel);
++    edgeDetect(input, output, lightnessByPixel);
+     applyBoosts(options, output);
+ 
+     var scoreOutput = downSample(output, options.scoreDownSample);
+@@ -391,10 +482,14 @@
+     var topScore = -Infinity;
+     var topCrop = null;
+     var crops = generateCrops(options, input.width, input.height);
++    // Vnite patch #3
++    var importanceGrid = createImportanceGrid(options, crops);
++    // Vnite patch #4
++    var scoreTerms = crops.length > 1 ? createScoreTerms(options, scoreOutput) : null;
+ 
+     for (var i = 0, iLen = crops.length; i < iLen; i++) {
+       var crop = crops[i];
+-      crop.score = score(options, scoreOutput, crop);
++      crop.score = score(options, scoreOutput, crop, importanceGrid, scoreTerms);
+       if (crop.score.total > topScore) {
+         topCrop = crop;
+         topScore = crop.score.total;
+@@ -560,9 +655,6 @@
+   function cie(r, g, b) {
+     return 0.5126 * b + 0.7152 * g + 0.0722 * r;
+   }
+-  function sample(id, p) {
+-    return cie(id[p], id[p + 1], id[p + 2]);
+-  }
+   function saturation(r, g, b) {
+     var maximum = max(r / 255, g / 255, b / 255);
+     var minimum = min(r / 255, g / 255, b / 255);

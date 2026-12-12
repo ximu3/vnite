@@ -20,12 +20,15 @@ interface GameRegistry {
   gameMetaIndex: Record<string, GameMetaInfo>
   // game-local may report gamePath before the main game document is registered.
   pendingGameMetaIndex: Record<string, Partial<GameMetaInfo>>
+  // Tracks changes to sort inputs that do not update the metadata index.
+  sortDataVersion: number
 
   // Registry Management Methods
   registerGame: (gameId: string, metaInfo: GameMetaInfo) => void
   unregisterGame: (gameId: string) => void
   setGameIds: (ids: string[]) => void
   updateGameMeta: (gameId: string, metaInfo: Partial<GameMetaInfo>) => void
+  invalidateGameSort: () => void
 
   // initialization state
   initialized: boolean
@@ -40,6 +43,7 @@ export const useGameRegistry = create<GameRegistry>((set) => ({
   gameIds: [],
   gameMetaIndex: {},
   pendingGameMetaIndex: {},
+  sortDataVersion: 0,
   initialized: false,
   gamesLoaded: false,
 
@@ -103,6 +107,7 @@ export const useGameRegistry = create<GameRegistry>((set) => ({
       }
     }),
 
+  invalidateGameSort: (): void => set((state) => ({ sortDataVersion: state.sortDataVersion + 1 })),
   setInitialized: (value): void => set({ initialized: value }),
   setGamesLoaded: (value): void => set({ gamesLoaded: value })
 }))

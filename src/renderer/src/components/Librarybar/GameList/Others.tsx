@@ -1,10 +1,17 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@ui/accordion'
 import { ScrollArea } from '@ui/scroll-area'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { LazyLoadComponent, trackWindowScroll } from 'react-lazy-load-image-component'
 import { useConfigState } from '~/hooks'
-import { filterGames, getAllValuesInKey, sortGames, useVisibleGameIds } from '~/stores/game'
+import {
+  filterGames,
+  getAllValuesInKey,
+  sortGames,
+  useGameSortDependencies,
+  useVisibleGameIds
+} from '~/stores/game'
 import { cn } from '~/utils'
 import { GameNav } from '../GameNav'
 import { useGameListStore } from '../store'
@@ -29,7 +36,22 @@ function OthersComponent({
     'metadata.genres': t('list.empty.genres')
   }
 
-  const fields = [...getAllValuesInKey(fieldName, visibleGameIds), '__empty__']
+  const sortDependencies = useGameSortDependencies()
+  const { fields, groups } = useMemo(() => {
+    const fields = [...getAllValuesInKey(fieldName, visibleGameIds), '__empty__']
+    const groups =
+      fieldName === 'metadata.developers' || fieldName === 'metadata.genres'
+        ? fields.map((field) => {
+            const gameIds = filterGames({ [fieldName]: [field] }, visibleGameIds)
+            return {
+              field,
+              gameIds,
+              sortedGameIds: gameIds.length > 0 ? sortGames(sort, gameIds) : gameIds
+            }
+          })
+        : null
+    return { fields, groups }
+  }, [fieldName, visibleGameIds, sort, sortDependencies])
   const defaultValues = [...fields, 'all', 'recentGames']
 
   const setOpenValues = useGameListStore((s) => s.setOpenValues)
@@ -52,11 +74,9 @@ function OthersComponent({
           {/* Recent Games */}
           <RecentGames />
           {/* Split games into their respective fields */}
-          {(fieldName === 'metadata.developers' || fieldName === 'metadata.genres') &&
-            fields.map((field) => {
-              const gameIds = filterGames({ [fieldName]: [field] }, visibleGameIds)
+          {groups &&
+            groups.map(({ field, gameIds, sortedGameIds }) => {
               if (gameIds.length === 0) return <></>
-              const sortedGameIds = sortGames(sort, gameIds)
 
               return (
                 <AccordionItem key={field} value={field}>

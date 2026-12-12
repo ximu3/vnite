@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ipcManager } from '~/app/ipc'
-import { useLibrarybarStore } from '~/components/Librarybar/store'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,25 +21,18 @@ export function RecalculateLastRunDateAlertDialog({
   children: React.ReactNode
 }): React.JSX.Element {
   const { t } = useTranslation('game')
-  const refreshGameList = useLibrarybarStore((state) => state.refreshGameList)
 
   const handleRecalculate = (): void => {
-    toast.promise(
-      ipcManager.invoke('game:recalculate-last-run-date', gameId).then((lastRunDate) => {
-        refreshGameList()
-        return lastRunDate
-      }),
-      {
-        loading: t('detail.manage.notifications.recalculatingLastRunDate'),
-        success: (lastRunDate: string) =>
-          lastRunDate
-            ? t('detail.manage.notifications.lastRunDateRecalculated', {
-                date: lastRunDate
-              })
-            : t('detail.manage.notifications.lastRunDateCleared'),
-        error: () => t('detail.manage.notifications.lastRunDateRecalculateError')
-      }
-    )
+    toast.promise(ipcManager.invoke('game:recalculate-last-run-date', gameId), {
+      loading: t('detail.manage.notifications.recalculatingLastRunDate'),
+      success: (lastRunDate: string) =>
+        lastRunDate
+          ? t('detail.manage.notifications.lastRunDateRecalculated', {
+              date: lastRunDate
+            })
+          : t('detail.manage.notifications.lastRunDateCleared'),
+      error: () => t('detail.manage.notifications.lastRunDateRecalculateError')
+    })
   }
 
   return (

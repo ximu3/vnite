@@ -2,7 +2,6 @@ import { useRouter } from '@tanstack/react-router'
 import i18next from 'i18next'
 import { toast } from 'sonner'
 import { ipcManager } from '~/app/ipc'
-import { useLibrarybarStore } from '~/components/Librarybar/store'
 import { SyncStatus, useCloudSyncStore } from '~/pages/Config/CloudSync/store'
 import { useRunningGames } from '~/pages/Library/store'
 import { useUpdaterStore } from '~/pages/Updater/store'
@@ -44,8 +43,6 @@ export function setupCloudSyncListener(): () => void {
 }
 
 export function setupGameStartListeners(): () => void {
-  const { refreshGameList } = useLibrarybarStore.getState()
-
   const startedListener = ipcManager.on('game:started', (_, gameId: string) => {
     const gameStore = getGameStore(gameId)
     const setGameValue = gameStore.getState().setValue
@@ -63,9 +60,6 @@ export function setupGameStartListeners(): () => void {
       setGameValue('record.playStatus', 'playing')
     }
 
-    // Refresh the game list
-    refreshGameList()
-
     toast.info(i18next.t('utils:notifications.gameStarted'), {
       id: `${gameId}-started`
     })
@@ -82,8 +76,6 @@ export function setupGameStartListeners(): () => void {
 }
 
 export function setupGameLaunchFailedListeners(): () => void {
-  const { refreshGameList } = useLibrarybarStore.getState()
-
   const failedListener = ipcManager.on('game:launch-failed', (_, gameId: string) => {
     const { runningGames, setRunningGames } = useRunningGames.getState()
     if (!runningGames.includes(gameId)) {
@@ -92,9 +84,6 @@ export function setupGameLaunchFailedListeners(): () => void {
     const newRunningGames = runningGames.filter((elem) => elem !== gameId)
     // Update the list of running games
     setRunningGames(newRunningGames)
-
-    // Refresh the game list
-    refreshGameList()
 
     toast.info(i18next.t('utils:notifications.gameLaunchFailed'), {
       id: `${gameId}-launch-failed`
@@ -112,8 +101,6 @@ export function setupGameLaunchFailedListeners(): () => void {
 }
 
 export function setupGameExitListeners(): () => void {
-  const { refreshGameList } = useLibrarybarStore.getState()
-
   // The process has stopped. Saving this session may outlast the next launch.
   const exitingListener = ipcManager.on('game:exiting', (_, gameId: string) => {
     const { runningGames, setRunningGames } = useRunningGames.getState()
@@ -122,7 +109,6 @@ export function setupGameExitListeners(): () => void {
   })
 
   const exitedListener = ipcManager.on('game:exited', (_, gameId: string) => {
-    refreshGameList()
     if (useRunningGames.getState().runningGames.includes(gameId)) {
       toast.dismiss(`${gameId}-exiting`)
       return
