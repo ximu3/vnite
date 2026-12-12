@@ -8,6 +8,9 @@ patchedDependencies:
   pouchdb@9.0.0:
     hash: 5c74f0a72675420995c072667dc027de4f455724a1a815b2a591aa1e9a5031dc
     path: patches/pouchdb@9.0.0.patch
+  smartcrop@2.0.5:
+    hash: 007bf44d54d45553ae1a5fa92b93e0c36d58bba9d0928a399bd76f246c8ad70d
+    path: patches/smartcrop@2.0.5.patch
 
 importers:
 
@@ -219,7 +222,7 @@ importers:
         version: 0.1.5
       smartcrop:
         specifier: ^2.0.5
-        version: 2.0.5
+        version: 2.0.5(patch_hash=007bf44d54d45553ae1a5fa92b93e0c36d58bba9d0928a399bd76f246c8ad70d)
       sonner:
         specifier: ^2.0.6
         version: 2.0.6(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -13759,7 +13762,7 @@ snapshots:
 
   smart-buffer@4.2.0: {}
 
-  smartcrop@2.0.5: {}
+  smartcrop@2.0.5(patch_hash=007bf44d54d45553ae1a5fa92b93e0c36d58bba9d0928a399bd76f246c8ad70d): {}
 
   socks-proxy-agent@7.0.0:
     dependencies:
