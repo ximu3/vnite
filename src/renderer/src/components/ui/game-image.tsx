@@ -14,7 +14,6 @@ interface GameImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'
   flips?: boolean
   blur?: boolean
   blurType?: 'bigposter' | 'poster' | 'smallposter'
-  initialMask?: boolean
 }
 
 export const GameImage: React.FC<GameImageProps> = ({
@@ -30,11 +29,9 @@ export const GameImage: React.FC<GameImageProps> = ({
   flips = false,
   blur = false,
   blurType = 'poster',
-  initialMask = false,
   ...imgProps
 }) => {
   const [isLoaded, setIsLoaded] = useState(false)
-  const maskRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const [objectPosition, setObjectPosition] = useState('center')
 
@@ -56,16 +53,6 @@ export const GameImage: React.FC<GameImageProps> = ({
 
   const attachmentVersion = attachmentInfo ? `?t=${attachmentInfo.timestamp}` : ''
   const attachmentUrl = `attachment://game/${gameId}/${attachmentId}${attachmentVersion}`
-
-  const clearMaskOverlay = (): void => {
-    if (maskRef.current) {
-      setTimeout(() => {
-        if (maskRef.current) {
-          maskRef.current.style.display = 'none'
-        }
-      }, 300)
-    }
-  }
 
   const smartCrop = async (): Promise<void> => {
     const img = imgRef.current
@@ -109,35 +96,14 @@ export const GameImage: React.FC<GameImageProps> = ({
           setIsLoaded(true)
           smartCrop()
           onUpdated?.()
-          clearMaskOverlay()
         }}
         onError={(e) => {
           useAttachmentStore.getState().setAttachmentError('game', gameId, attachmentId, true)
           setIsLoaded(false)
           onError?.(e)
-          clearMaskOverlay()
         }}
         {...imgProps}
       />
-
-      {/*
-        Mask Overlay
-        -----------------
-        Purpose:
-          - Prevent NSFW image flash before the image fully loads (usually occurs on the initial program load)
-
-        Notes:
-          - Must not depend on any React state or conditional rendering as initial DOM must exist to cover the image
-          - Use `maskRef` to control visibility or fade-out after load
-          - Only used for the initial mask; not applied continuously for NSFW
-            because hover/scale animation may expose edges that cannot be fully blurred
-      */}
-      {initialMask && (
-        <div
-          ref={maskRef}
-          className={cn('absolute inset-0 bg-transparent backdrop-blur-2xl pointer-events-none')}
-        />
-      )}
     </div>
   )
 }
