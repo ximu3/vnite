@@ -31,7 +31,7 @@ export const GameImage: React.FC<GameImageProps> = ({
   blurType = 'poster',
   ...imgProps
 }) => {
-  const [isLoaded, setIsLoaded] = useState(false)
+  // const [isLoaded, setIsLoaded] = useState(false)
   const imgRef = useRef<HTMLImageElement>(null)
   const [objectPosition, setObjectPosition] = useState('center')
 
@@ -71,9 +71,9 @@ export const GameImage: React.FC<GameImageProps> = ({
 
   return (
     <div className={cn('relative overflow-hidden', className)}>
-      {!isLoaded && (
+      {/* {!isLoaded && (
         <div className={cn('absolute inset-0 ', className?.includes('rounded') && 'rounded-lg')} />
-      )}
+      )} */}
 
       <img
         ref={imgRef}
@@ -93,13 +93,13 @@ export const GameImage: React.FC<GameImageProps> = ({
         // loading="lazy"
         // decoding="async"
         onLoad={() => {
-          setIsLoaded(true)
+          // setIsLoaded(true)
           smartCrop()
           onUpdated?.()
         }}
         onError={(e) => {
           useAttachmentStore.getState().setAttachmentError('game', gameId, attachmentId, true)
-          setIsLoaded(false)
+          // setIsLoaded(false)
           onError?.(e)
         }}
         {...imgProps}
