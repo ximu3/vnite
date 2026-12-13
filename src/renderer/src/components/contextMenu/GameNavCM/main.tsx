@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@ui/context-menu'
 import { ipcManager } from '~/app/ipc'
-import { useLibrarybarStore } from '~/components/Librarybar/store'
 import { useRunningGames } from '~/pages/Library/store'
 import { cn, startGame, stopGame } from '~/utils'
 import { CollectionMenu } from './CollectionMenu'
@@ -28,19 +27,13 @@ export function GameNavCM({
 }): React.JSX.Element {
   const { runningGames } = useRunningGames()
   const { t } = useTranslation('game')
-  const refreshGameList = useLibrarybarStore((state) => state.refreshGameList)
 
   const removeFromRecentGames = (): void => {
-    toast.promise(
-      ipcManager.invoke('game:hide-from-recent-games', gameId).then(() => {
-        refreshGameList()
-      }),
-      {
-        loading: t('list.recent.notifications.removing'),
-        success: t('list.recent.notifications.removed'),
-        error: t('list.recent.notifications.removeError')
-      }
-    )
+    toast.promise(ipcManager.invoke('game:hide-from-recent-games', gameId), {
+      loading: t('list.recent.notifications.removing'),
+      success: t('list.recent.notifications.removed'),
+      error: t('list.recent.notifications.removeError')
+    })
   }
 
   return (

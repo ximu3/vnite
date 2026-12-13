@@ -7,7 +7,7 @@ import { LazyLoadComponent, trackWindowScroll } from 'react-lazy-load-image-comp
 import { CollectionCM } from '~/components/contextMenu/CollectionCM'
 import { useConfigState } from '~/hooks'
 import { useGameCollectionStore } from '~/stores'
-import { sortGames, useVisibleGameIds } from '~/stores/game'
+import { sortGames, useGameSortDependencies, useVisibleGameIds } from '~/stores/game'
 import { cn } from '~/utils'
 import { GameNav } from '../GameNav'
 import { useGameListStore } from '../store'
@@ -51,7 +51,26 @@ export function CollectionComponent({
     return visibleGameIds.filter((id) => !collectedGameIds.has(id))
   }, [visibleGameIds, collectedGameIds])
 
-  const sortedUncollectedGameIds = sortGames(sort, uncollectedGameIds)
+  const sortDependencies = useGameSortDependencies()
+  const { collectionGroups, sortedUncollectedGameIds } = useMemo(
+    () => ({
+      collectionGroups: sortedCollections.map(([key, value]) => {
+        const gameIds = value.games.filter((gameId) => visibleGameIdSet.has(gameId))
+        const sortedGameIds =
+          overrideCollectionSort && gameIds.length > 0 ? sortGames(sort, gameIds) : gameIds
+        return { key, value, gameIds, sortedGameIds }
+      }),
+      sortedUncollectedGameIds: sortGames(sort, uncollectedGameIds)
+    }),
+    [
+      sortedCollections,
+      visibleGameIdSet,
+      overrideCollectionSort,
+      sort,
+      uncollectedGameIds,
+      sortDependencies
+    ]
+  )
 
   return (
     <ScrollArea className={cn('w-full h-full pr-3 -mr-3 pt-1 pb-1')}>
@@ -66,10 +85,8 @@ export function CollectionComponent({
           {/* Recent Games */}
           <RecentGames />
           {/* Split games into their respective collections */}
-          {sortedCollections.map(([key, value]) => {
-            const gameIds = value.games.filter((gameId) => visibleGameIdSet.has(gameId))
+          {collectionGroups.map(({ key, value, gameIds, sortedGameIds }) => {
             if (gameIds.length === 0) return <></>
-            const sortedGameIds = overrideCollectionSort ? sortGames(sort, gameIds) : gameIds
 
             return (
               <AccordionItem key={key} value={key}>

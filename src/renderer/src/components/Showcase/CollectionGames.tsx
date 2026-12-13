@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { LazyLoadComponent, trackWindowScroll } from 'react-lazy-load-image-component'
@@ -11,11 +11,10 @@ import {
   SecondarySortControl,
   SortDirectionButton
 } from '~/components/Game/GameSortControl'
-import { useGameBatchEditorStore } from '~/components/GameBatchEditor/store'
 import { useConfigState } from '~/hooks'
 import { useGameCollectionState } from '~/hooks/useGameCollectionState'
 import { useGameCollectionStore } from '~/stores'
-import { sortGames, useVisibleGameIds } from '~/stores/game'
+import { useSortedGames, useVisibleGameIds } from '~/stores/game'
 import { cn } from '~/utils'
 import { GamePoster } from './posters/GamePoster'
 import { PlaceHolder } from './posters/PlaceHolder'
@@ -53,41 +52,17 @@ export function CollectionGamesComponent({
   const collections = useGameCollectionStore((state) => state.documents)
   const [nsfwFilterMode] = useConfigState('appearances.nsfwFilterMode')
   const games = useVisibleGameIds(collections[collectionId]?.games)
-  const sortedGames =
-    by === 'custom' ? games : sortGames({ by, order, secondary: secondarySort }, games)
+  const sort = useMemo(
+    () => (by === 'custom' ? null : { by, order, secondary: secondarySort }),
+    [by, order, secondarySort]
+  )
+  const sortedGames = useSortedGames(sort, games)
   const collectionName = collections[collectionId]?.name
 
   const [gap, setGap] = useState<number>(0)
   const [columns, setColumns] = useState<number>(0)
   const gridContainerRef = useRef<HTMLDivElement | null>(null)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
-
-  const updateSelection = useGameBatchEditorStore((state) => state.updateSelection)
-
-  // Keyboard shortcut handling
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent): void => {
-      // Check if any dialog element is active
-      const isDialogActive =
-        document.querySelector('dialog[open]') !== null ||
-        document.querySelector('.modal.active') !== null ||
-        document.querySelector('[role="dialog"]') !== null
-
-      // When a dialog is open, do not execute shortcut key functions
-      if (isDialogActive) {
-        return
-      }
-
-      // Ctrl + A select all games
-      if (e.ctrlKey && e.key === 'a') {
-        e.preventDefault()
-        updateSelection({ gameIds: games, mode: 'add' })
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [updateSelection, games])
 
   useEffect(() => {
     const calculateGap = (): void => {
@@ -129,6 +104,7 @@ export function CollectionGamesComponent({
       <GameSelectionProvider
         scopeId={`showcase:collection:${collectionId}`}
         orderedGameIds={sortedGames}
+        enableSelectAll
       >
         <div className={cn('flex flex-col gap-3 h-full bg-transparent pt-4')}>
           <div className={cn('flex flex-row gap-5 items-center justify-center pl-5 pt-2')}>

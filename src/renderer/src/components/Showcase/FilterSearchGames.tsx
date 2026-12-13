@@ -10,7 +10,7 @@ import {
 } from '~/components/Game/GameSortControl'
 import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { useConfigState } from '~/hooks'
-import { filterGames, searchGames, sortGames } from '~/stores/game'
+import { filterGames, searchGames, useSortedGames } from '~/stores/game'
 import { cn } from '~/utils'
 import { useFilterStore } from '../Librarybar/Filter/store'
 import { useLibrarybarStore } from '../Librarybar/store'
@@ -26,10 +26,10 @@ export function FilterSearchGamesComponent({
   const query = useLibrarybarStore((state) => state.query)
   const { filter } = useFilterStore()
   const [sort, setSort] = useConfigState('game.showcase.sort')
-  const games = sortGames(sort, mode === 'filter' ? filterGames(filter) : searchGames(query))
+  const games = useSortedGames(sort, mode === 'filter' ? filterGames(filter) : searchGames(query))
   const { t } = useTranslation('game')
   return (
-    <GameSelectionProvider scopeId={`showcase:${mode}`} orderedGameIds={games}>
+    <GameSelectionProvider scopeId={`showcase:${mode}`} orderedGameIds={games} enableSelectAll>
       <div className={cn('flex flex-col gap-3 h-full bg-transparent')}>
         <div className={cn('flex flex-row gap-5 items-center justify-center pl-5 pt-2')}>
           <div className={cn('text-accent-foreground select-none flex-shrink-0')}>

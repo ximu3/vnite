@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { eventBus } from '~/app/events'
 import { ipcManager } from '~/app/ipc'
-import { useLibrarybarStore } from '~/components/Librarybar/store'
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -32,9 +31,7 @@ export function ManageMenu({
   const [gameName] = useGameState(gameId, 'metadata.name')
   const [nsfw, setNsfw] = useGameState(gameId, 'apperance.nsfw')
   const [playStatus, setPlayStatus] = useGameState(gameId, 'record.playStatus')
-  const [selectedGroup] = useConfigState('game.gameList.selectedGroup')
   const [showLogo] = useConfigState('appearances.gameDetail.showLogo')
-  const { refreshGameList } = useLibrarybarStore.getState()
   const setIsEditingLogo = useGameDetailStore((state) => state.setIsEditingLogo)
   const setIsPlayTimeEditorDialogOpen = useGameDetailStore(
     (state) => state.setIsPlayTimeEditorDialogOpen
@@ -46,9 +43,6 @@ export function ManageMenu({
   const changePlayStatus = (value: typeof playStatus): void => {
     setPlayStatus(value)
     eventBus.emit('game:play-status-changed', { gameId, status: value }, { source: 'manage-menu' })
-    if (selectedGroup === 'record.playStatus') {
-      refreshGameList()
-    }
   }
 
   return (
