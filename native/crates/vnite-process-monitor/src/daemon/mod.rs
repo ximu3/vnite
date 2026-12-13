@@ -42,7 +42,7 @@ pub async fn run() -> Result<(), Failure> {
     } if version == VERSION && received == *token => mode,
     _ => return Err("invalid handshake".into()),
   };
-  let is_elevated = security::elevated()?;
+  let is_elevated = vnite_common::is_elevated()?;
 
   // A single writer serializes all frames. Process events use backpressure;
   // diagnostic logs may be dropped rather than obstruct process delivery.

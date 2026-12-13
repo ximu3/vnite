@@ -1,5 +1,5 @@
 use std::mem::size_of;
-use vnite_win32::HandleGuard;
+use vnite_common::HandleGuard;
 use windows::{
   core::{w, HSTRING, PCWSTR},
   Win32::{

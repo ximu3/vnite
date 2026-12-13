@@ -1,4 +1,4 @@
-use vnite_win32::{query_process_path_by_pid, HandleGuard};
+use vnite_common::{query_process_path_by_pid, HandleGuard};
 use windows::Win32::System::Diagnostics::ToolHelp::{
   CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
