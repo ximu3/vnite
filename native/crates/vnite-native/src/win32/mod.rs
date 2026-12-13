@@ -1,12 +1,11 @@
 mod icon;
 mod notification;
-mod privilege;
 mod process;
 mod terminate;
 
-pub use process::launch_elevated;
+pub use process::launch_process;
 pub use terminate::terminate_processes;
-pub use vnite_win32::query_process_path_by_pid;
+pub use vnite_common::query_process_path_by_pid;
 
 use crate::log;
 
@@ -15,14 +14,10 @@ pub fn extract_executable_icon(path: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn is_elevated_privilege() -> bool {
-  let result = privilege::is_elevated_privilege();
-  match result {
-    Err(e) => {
-      log::error(e.message().as_str());
-      false
-    }
-    Ok(v) => v,
-  }
+  vnite_common::is_elevated().unwrap_or_else(|error| {
+    log::error(&format!("Failed to query process elevation: {error}"));
+    false
+  })
 }
 
 pub fn send_notification(

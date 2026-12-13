@@ -1,5 +1,4 @@
 import type { MonitorMode, MonitorStatus } from '@appTypes/monitor'
-import { spawn } from 'child_process'
 import { randomBytes } from 'crypto'
 import { app } from 'electron'
 import log from 'electron-log/main.js'
@@ -342,24 +341,14 @@ async function launchMonitor(pipe: string, token: string, enhanced: boolean): Pr
     : path.join(app.getAppPath(), 'native', 'dist', 'vnite-process-monitor.exe')
 
   const args = [pipe, token, String(process.pid)]
-  if (!enhanced) {
-    return new Promise((resolve, reject) => {
-      const child = spawn(exe, args, { windowsHide: true, stdio: 'ignore' })
-      child.once('spawn', () => {
-        child.unref()
-        resolve()
-      })
-      child.once('error', () => reject(new Error('Failed to launch the process collector')))
-    })
-  } else {
-    try {
-      await native.launchElevated(exe, args)
-    } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'Cancelled') {
-        throw new ElevationCancelled('Elevation cancelled')
-      }
-      throw error
+  try {
+    // Use the Windows shell for both modes so the collector does not hold LevelDB's LOG files.
+    await native.launchProcess(exe, args, enhanced)
+  } catch (error) {
+    if (enhanced && error instanceof Error && 'code' in error && error.code === 'Cancelled') {
+      throw new ElevationCancelled('Elevation cancelled')
     }
+    throw error
   }
 }
 
