@@ -5,9 +5,36 @@ import { GameSelectionContext } from './useGameSelection'
 export function GameSelectionProvider({
   scopeId,
   orderedGameIds,
+  enableSelectAll = false,
   children
-}: SelectionScope & { children: ReactNode }): React.JSX.Element {
+}: SelectionScope & { enableSelectAll?: boolean; children: ReactNode }): React.JSX.Element {
   const value = useMemo(() => ({ scopeId, orderedGameIds }), [scopeId, orderedGameIds])
+
+  // Keyboard shortcut handling
+  useEffect(() => {
+    // Only the main list handles Ctrl+A. Sidebar and recent lists can be mounted alongside it.
+    if (!enableSelectAll) return
+
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (!e.ctrlKey || e.key !== 'a') return
+
+      // Check if any dialog element is active
+      const isDialogActive =
+        document.querySelector('dialog[open]') !== null ||
+        document.querySelector('.modal.active') !== null ||
+        document.querySelector('[role="dialog"]') !== null
+
+      // When a dialog is open, do not execute shortcut key functions
+      if (isDialogActive) return
+
+      // Ctrl + A select all games
+      e.preventDefault()
+      useGameBatchEditorStore.getState().updateSelection({ gameIds: orderedGameIds, mode: 'add' })
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [enableSelectAll, orderedGameIds])
 
   // Removing a list (including collapsed accordion content) invalidates its anchor.
   useEffect(() => () => useGameBatchEditorStore.getState().clearSelectionAnchor(scopeId), [scopeId])
