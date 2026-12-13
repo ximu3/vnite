@@ -299,7 +299,7 @@ export function AllGames(): React.JSX.Element {
   )
 
   return (
-    <GameSelectionProvider scopeId="showcase:all" orderedGameIds={games}>
+    <GameSelectionProvider scopeId="showcase:all" orderedGameIds={games} enableSelectAll>
       <div className={cn('w-full flex flex-col gap-1')}>
         {sortControls}
 

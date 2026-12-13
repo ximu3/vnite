@@ -29,7 +29,7 @@ export function FilterSearchGamesComponent({
   const games = useSortedGames(sort, mode === 'filter' ? filterGames(filter) : searchGames(query))
   const { t } = useTranslation('game')
   return (
-    <GameSelectionProvider scopeId={`showcase:${mode}`} orderedGameIds={games}>
+    <GameSelectionProvider scopeId={`showcase:${mode}`} orderedGameIds={games} enableSelectAll>
       <div className={cn('flex flex-col gap-3 h-full bg-transparent')}>
         <div className={cn('flex flex-row gap-5 items-center justify-center pl-5 pt-2')}>
           <div className={cn('text-accent-foreground select-none flex-shrink-0')}>

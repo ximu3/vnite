@@ -11,7 +11,6 @@ import {
   SecondarySortControl,
   SortDirectionButton
 } from '~/components/Game/GameSortControl'
-import { useGameBatchEditorStore } from '~/components/GameBatchEditor/store'
 import { useConfigState } from '~/hooks'
 import { useGameCollectionState } from '~/hooks/useGameCollectionState'
 import { useGameCollectionStore } from '~/stores'
@@ -65,33 +64,6 @@ export function CollectionGamesComponent({
   const gridContainerRef = useRef<HTMLDivElement | null>(null)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
 
-  const updateSelection = useGameBatchEditorStore((state) => state.updateSelection)
-
-  // Keyboard shortcut handling
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent): void => {
-      // Check if any dialog element is active
-      const isDialogActive =
-        document.querySelector('dialog[open]') !== null ||
-        document.querySelector('.modal.active') !== null ||
-        document.querySelector('[role="dialog"]') !== null
-
-      // When a dialog is open, do not execute shortcut key functions
-      if (isDialogActive) {
-        return
-      }
-
-      // Ctrl + A select all games
-      if (e.ctrlKey && e.key === 'a') {
-        e.preventDefault()
-        updateSelection({ gameIds: games, mode: 'add' })
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [updateSelection, games])
-
   useEffect(() => {
     const calculateGap = (): void => {
       const gridContainer = gridContainerRef.current
@@ -132,6 +104,7 @@ export function CollectionGamesComponent({
       <GameSelectionProvider
         scopeId={`showcase:collection:${collectionId}`}
         orderedGameIds={sortedGames}
+        enableSelectAll
       >
         <div className={cn('flex flex-col gap-3 h-full bg-transparent pt-4')}>
           <div className={cn('flex flex-row gap-5 items-center justify-center pl-5 pt-2')}>
