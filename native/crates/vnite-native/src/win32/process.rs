@@ -53,9 +53,10 @@ fn quote(value: &str) -> String {
   result
 }
 
-/// Launch an elevated process and return its PID without waiting for exit.
-pub fn launch_elevated(exe: &str, args: &[String]) -> Result<u32, u32> {
-  let process = start_elevated(exe, args)?;
+/// Launch a process with optional elevation and return only its PID without waiting for exit.
+/// The process handle is automatically closed when this function returns.
+pub fn launch_process(exe: &str, args: &[String], elevated: bool) -> Result<u32, u32> {
+  let process = start_process(exe, args, elevated)?;
   let pid = unsafe { GetProcessId(process.0) };
   if pid == 0 {
     Err(unsafe { GetLastError() }.0)
@@ -66,7 +67,7 @@ pub fn launch_elevated(exe: &str, args: &[String]) -> Result<u32, u32> {
 
 /// Execute an elevated command and return its exit code (30-second execution timeout).
 pub fn execute_elevated(exe: &str, args: &[String]) -> Result<u32, u32> {
-  let process = start_elevated(exe, args)?;
+  let process = start_process(exe, args, true)?;
   match unsafe { WaitForSingleObject(process.0, 30_000) } {
     WAIT_OBJECT_0 => {
       let mut code = 0;
@@ -79,7 +80,7 @@ pub fn execute_elevated(exe: &str, args: &[String]) -> Result<u32, u32> {
   }
 }
 
-fn start_elevated(exe: &str, args: &[String]) -> Result<HandleGuard, u32> {
+fn start_process(exe: &str, args: &[String], elevated: bool) -> Result<HandleGuard, u32> {
   if exe.is_empty() || exe.contains('\0') || args.iter().any(|arg| arg.contains('\0')) {
     return Err(ERROR_INVALID_PARAMETER.0);
   }
@@ -98,7 +99,7 @@ fn start_elevated(exe: &str, args: &[String]) -> Result<HandleGuard, u32> {
   let mut info = SHELLEXECUTEINFOW {
     cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
     fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
-    lpVerb: w!("runas"),
+    lpVerb: if elevated { w!("runas") } else { w!("open") },
     lpFile: PCWSTR(exe.as_ptr()),
     lpParameters: PCWSTR(parameters.as_ptr()),
     nShow: SW_HIDE.0,

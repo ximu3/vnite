@@ -4,7 +4,7 @@ mod privilege;
 mod process;
 mod terminate;
 
-pub use process::launch_elevated;
+pub use process::launch_process;
 pub use terminate::terminate_processes;
 pub use vnite_win32::query_process_path_by_pid;
 

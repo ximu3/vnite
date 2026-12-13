@@ -1,4 +1,5 @@
-use napi::bindgen_prelude::{Buffer, Status};
+use napi::bindgen_prelude::{AsyncTask, Buffer, Status};
+use napi::{Env, Task};
 use napi_derive::napi;
 use windows::Win32::Foundation::ERROR_CANCELLED;
 
@@ -9,21 +10,44 @@ pub fn get_process_path(pid: u32) -> String {
   win32::query_process_path_by_pid(pid).unwrap_or_default()
 }
 
-#[napi(js_name = "launchElevated")]
-pub async fn launch_elevated(exe: String, args: Vec<String>) -> napi::Result<u32> {
+pub struct LaunchTask {
+  exe: String,
+  args: Vec<String>,
+  elevated: bool,
+}
+
+#[napi]
+impl Task for LaunchTask {
+  type Output = u32;
+  type JsValue = u32;
+
   // Keep the blocking UAC wait off the async runtime's worker threads. COM
   // initialization and launch stay together on the blocking thread.
-  tokio::task::spawn_blocking(move || win32::launch_elevated(&exe, &args))
-    .await
-    .map_err(|_| napi::Error::from_reason("Elevated launch task failed"))?
-    .map_err(|code| {
+  fn compute(&mut self) -> napi::Result<u32> {
+    win32::launch_process(&self.exe, &self.args, self.elevated).map_err(|code| {
       let status = if code == ERROR_CANCELLED.0 {
         Status::Cancelled
       } else {
         Status::GenericFailure
       };
-      napi::Error::new(status, format!("Elevated launch failed ({code})"))
+      let kind = if self.elevated { "Elevated" } else { "Process" };
+      napi::Error::new(status, format!("{kind} launch failed ({code})"))
     })
+  }
+
+  fn resolve(&mut self, _env: Env, pid: u32) -> napi::Result<u32> {
+    Ok(pid)
+  }
+}
+
+/// Launch an executable through the Windows shell with optional elevation and return its PID.
+#[napi(js_name = "launchProcess")]
+pub fn launch_process(exe: String, args: Vec<String>, elevated: bool) -> AsyncTask<LaunchTask> {
+  AsyncTask::new(LaunchTask {
+    exe,
+    args,
+    elevated,
+  })
 }
 
 /// Requests termination of matching paths, requesting elevation only when needed.
