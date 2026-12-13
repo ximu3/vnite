@@ -130,18 +130,16 @@ export function getGameStore(gameId: string): GameStore {
 
 // Batch Initialization Game Store
 export function initializeGameStores(documents: Record<string, gameDoc>): void {
-  const gameIds = Object.keys(documents)
+  const metadata: Record<string, GameMetaInfo> = {}
+
+  // Initialize the store for each game without registering it individually.
+  for (const [gameId, data] of Object.entries(documents)) {
+    getGameStore(gameId).setState({ data, initialized: true })
+    metadata[gameId] = extractMetaInfo(data)
+  }
 
   // Updating the registry
-  useGameRegistry.getState().setGameIds(gameIds)
-
-  // Initialize the store for each game
-  Object.entries(documents).forEach(([gameId, gameData]) => {
-    const store = getGameStore(gameId)
-    store.getState().initialize(gameData)
-  })
-
-  useGameRegistry.getState().setInitialized(true)
+  useGameRegistry.getState().initializeGames(metadata)
 }
 
 export function deleteGameStore(gameId: string): void {

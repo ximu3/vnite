@@ -26,7 +26,15 @@ export default defineConfig({
           // The package is ESM-only and must be bundled for the CJS main-process output.
           // Although devDependencies are not normally externalized, keep this exclusion
           // explicitly to ensure it remains bundled if its dependency classification changes.
-          '@jsquash/avif'
+          '@jsquash/avif',
+          // date-fns splits each locale into several small files for formatting and parsing.
+          // When externalized, the CommonJS entry point for date-fns/locale synchronously
+          // loads hundreds of files at startup, even though we only use en-US and zh-CN.
+          // This blocks Electron's main process and delays creation of the main window.
+          //
+          // Bundling lets Rollup tree-shake the side-effect-free ES modules and keep
+          // only the date functions and locales the main process needs.
+          'date-fns'
         ]
       })
     ]
