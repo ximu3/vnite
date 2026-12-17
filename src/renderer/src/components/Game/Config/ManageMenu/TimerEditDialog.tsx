@@ -50,25 +50,34 @@ export function TimerEditDialog({
     setError(null)
   }, [timer, isOpen, isNew])
 
+  const parseValidDateTime = (value: string): Date | null => {
+    if (!value) return null
+    const parsed = new Date(value)
+    if (Number.isNaN(parsed.getTime())) return null
+    const year = parsed.getFullYear()
+    if (year < 1 || year > 9999) return null
+    return parsed
+  }
+
+  const start = parseValidDateTime(startDateTime)
+  const end = parseValidDateTime(endDateTime)
+  const startAfterEnd = !!start && !!end && start > end
+
   const handleSave = (): void => {
-    if (!startDateTime || !endDateTime) {
+    if (!start || !end) {
       setError(t('detail.timerEditor.startDateRequired'))
       return
     }
 
-    let formattedEndDateTime = ''
-    if (endDateTime) {
-      // Validate that start time is not after end time
-      if (new Date(startDateTime) > new Date(endDateTime)) {
-        setError(t('detail.timerEditor.startAfterEnd'))
-        return
-      }
-      formattedEndDateTime = new Date(endDateTime).toISOString()
+    // Validate that start time is not after end time
+    if (startAfterEnd) {
+      setError(t('detail.timerEditor.startAfterEnd'))
+      return
     }
 
     onSave({
-      start: new Date(startDateTime).toISOString(),
-      end: formattedEndDateTime
+      start: start.toISOString(),
+      end: end.toISOString()
     })
     onClose()
   }
@@ -94,7 +103,7 @@ export function TimerEditDialog({
               mode="datetime"
               value={startDateTime}
               onChange={(e) => setStartDateTime(e.target.value)}
-              error={!!error && !startDateTime}
+              error={!!error && !start}
             />
           </div>
 
@@ -107,7 +116,7 @@ export function TimerEditDialog({
               mode="datetime"
               value={endDateTime}
               onChange={(e) => setEndDateTime(e.target.value)}
-              error={!!error && !!endDateTime && new Date(startDateTime) > new Date(endDateTime)}
+              error={!!error && (!end || startAfterEnd)}
             />
           </div>
         </div>
