@@ -16,6 +16,7 @@ import { scraperManager, type GameMetadataAggregationResult } from '~/features/s
 import { ScraperError, logScraperError } from '~/features/scraper/errors'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
 import { getGameFolders, inferRootPath, selectPathDialog } from '~/utils'
+import { isMatchingSupplementalMetadata } from './metadataMatch'
 
 type SupplementalMetadataField =
   | 'description'
@@ -26,6 +27,8 @@ type SupplementalMetadataField =
   | 'genres'
   | 'platforms'
   | 'relatedSites'
+
+type SupplementalMetadataQueryField = SupplementalMetadataField | 'name' | 'originalName'
 
 export async function addGameToDB({
   dataSource,
@@ -111,7 +114,7 @@ export async function addGameToDB({
     }
 
     // Execute all enhancement tasks
-    const enhancementResult: GameMetadataAggregationResult<SupplementalMetadataField> =
+    const enhancementResult: GameMetadataAggregationResult<SupplementalMetadataQueryField> =
       enhancementFields.length
         ? await scraperManager
             .getGameMetadataList(
@@ -119,7 +122,7 @@ export async function addGameToDB({
                 type: 'name',
                 value: metadata.originalName || metadata.name
               },
-              enhancementFields,
+              [...enhancementFields, 'name', 'originalName'],
               { [dataSource]: baseMetadata }
             )
             .catch((err) => {
@@ -129,7 +132,16 @@ export async function addGameToDB({
         : []
 
     // Merge fetched data into metadata
-    for (const { metadata: enhancementMetadata } of enhancementResult) {
+    for (const {
+      dataSource: enhancementSource,
+      metadata: enhancementMetadata
+    } of enhancementResult) {
+      if (
+        enhancementSource !== dataSource &&
+        !isMatchingSupplementalMetadata(baseMetadata, enhancementMetadata)
+      ) {
+        continue
+      }
       if (
         (!metadata.description || metadata.description.trim() === '') &&
         enhancementMetadata.description
