@@ -16,6 +16,7 @@ import { tryUpscaleGameImage } from '~/features/game'
 import { scraperManager, type GameMetadataAggregationResult } from '~/features/scraper'
 import { ScraperError, logScraperError } from '~/features/scraper/errors'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
+import { isMatchingSupplementalMetadata } from './metadataMatch'
 
 type SupplementalMetadataField =
   | 'description'
@@ -26,6 +27,8 @@ type SupplementalMetadataField =
   | 'genres'
   | 'platforms'
   | 'relatedSites'
+
+type SupplementalMetadataQueryField = SupplementalMetadataField | 'name' | 'originalName'
 
 export async function batchUpdateGameMetadata({
   gameIds,
@@ -694,22 +697,33 @@ export async function updateGameMetadata({
 
     // If there are still special fields to fetch, use the game name for additional searches
     if (needFetchSpecialFields.length > 0) {
-      const gameName = baseMetadata.name || updatedMetadata.name
+      const referenceMetadata =
+        baseMetadata.name || baseMetadata.originalName ? baseMetadata : updatedMetadata
+      const gameName = referenceMetadata.originalName || referenceMetadata.name
 
       if (gameName) {
         // Use game name as identifier
         const nameIdentifier = { type: 'name', value: gameName } as ScraperIdentifier
 
         // Execute additional fetch tasks
-        const specialMetadataList: GameMetadataAggregationResult<SupplementalMetadataField> =
+        const rawSpecialMetadataList: GameMetadataAggregationResult<SupplementalMetadataQueryField> =
           await scraperManager
-            .getGameMetadataList(nameIdentifier, needFetchSpecialFields, {
-              [dataSource]: baseMetadata
-            })
+            .getGameMetadataList(
+              nameIdentifier,
+              [...needFetchSpecialFields, 'name', 'originalName'],
+              {
+                [dataSource]: baseMetadata
+              }
+            )
             .catch((error) => {
               logScraperError(error, 'aggregate', 'optional metadata update', 'warn')
               return []
             })
+        const specialMetadataList = rawSpecialMetadataList.filter(
+          ({ dataSource: enhancementSource, metadata: enhancementMetadata }) =>
+            enhancementSource === dataSource ||
+            isMatchingSupplementalMetadata(referenceMetadata, enhancementMetadata)
+        )
         const specialResultsMap = {
           description: specialMetadataList.flatMap(({ dataSource, metadata }) =>
             metadata.description ? [{ dataSource, description: metadata.description }] : []
