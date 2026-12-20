@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router'
 import { ActivitySquare, Calendar as CalendarIcon, Clock, Trophy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -29,6 +30,7 @@ import {
   useGameRegistry,
   useNSFWFilteredGameIds
 } from '~/stores/game'
+import { toBusinessDateISO } from '~/stores/game/dayBoundaryUtils'
 import { getPlayTimeDistribution } from '~/stores/game/recordUtils'
 import { GameRankingItem } from '../components/GameRankingItem'
 import { StatCard } from '../components/StatCard'
@@ -36,6 +38,7 @@ import { getLocalizedMonth } from '../utils'
 
 export function RecordOverview(): React.JSX.Element {
   const { t } = useTranslation('record')
+  const router = useRouter()
 
   const [showMoreTimeGames, setShowMoreTimeGames] = useState(false)
   const [showMoreScoreGames, setShowMoreScoreGames] = useState(false)
@@ -100,6 +103,17 @@ export function RecordOverview(): React.JSX.Element {
   const monthStartTicks = yearlyPlayData
     .filter(({ date }) => date.endsWith('-01'))
     .map(({ date }) => date)
+
+  const openMonthlyReport = (date: string): void => {
+    router.navigate({
+      to: '/record',
+      search: {
+        tab: 'monthly',
+        date: toBusinessDateISO(date),
+        year: date.slice(0, 4)
+      }
+    })
+  }
 
   const yearlyTotalPlayTime = Object.values(playedDaysYearly).reduce((sum, item) => sum + item, 0)
 
@@ -212,8 +226,15 @@ export function RecordOverview(): React.JSX.Element {
                 </svg>
               }
             >
-              <AreaChart data={yearlyPlayData} margin={{ top: 0, right: 16, bottom: 5, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+              <AreaChart
+                data={yearlyPlayData}
+                margin={{ top: 0, right: 16, bottom: 5, left: 0 }}
+                onClick={({ activeLabel }, { target }) => {
+                  if (activeLabel && target instanceof Element && target.closest('[data-plot]')) {
+                    openMonthlyReport(activeLabel)
+                  }
+                }}
+              >
                 <XAxis
                   dataKey="date"
                   ticks={monthStartTicks}
@@ -226,16 +247,27 @@ export function RecordOverview(): React.JSX.Element {
                   tickMargin={10}
                 />
                 <YAxis tickLine={false} axisLine={false} tickMargin={10} />
-                {monthStartTicks.map((date) => (
-                  <ReferenceLine
-                    key={date}
-                    x={date}
-                    stroke="var(--muted-foreground)"
-                    strokeOpacity={0.6}
-                    strokeWidth={1}
-                    strokeDasharray="3 3"
+                <g data-plot cursor="pointer">
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} fill="transparent" />
+                  {monthStartTicks.map((date) => (
+                    <ReferenceLine
+                      key={date}
+                      x={date}
+                      stroke="var(--muted-foreground)"
+                      strokeOpacity={0.6}
+                      strokeWidth={1}
+                      strokeDasharray="3 3"
+                    />
+                  ))}
+                  <Area
+                    type="monotone"
+                    dataKey="playTime"
+                    stroke="var(--primary)"
+                    strokeWidth={2}
+                    fillOpacity={0.3}
+                    fill="var(--primary)"
                   />
-                ))}
+                </g>
                 <ChartTooltip
                   content={(props) => (
                     <ChartTooltipContent
@@ -246,14 +278,6 @@ export function RecordOverview(): React.JSX.Element {
                       color="var(--primary)"
                     />
                   )}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="playTime"
-                  stroke="var(--primary)"
-                  strokeWidth={2}
-                  fillOpacity={0.3}
-                  fill="var(--primary)"
                 />
                 <Brush
                   dataKey="formattedDate"
