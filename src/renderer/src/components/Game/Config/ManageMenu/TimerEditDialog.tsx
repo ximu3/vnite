@@ -107,7 +107,7 @@ export function TimerEditDialog({
               mode="datetime"
               value={endDateTime}
               onChange={(e) => setEndDateTime(e.target.value)}
-              error={!!error && !!endDateTime && new Date(startDateTime) > new Date(endDateTime)}
+              error={!!error && (!endDateTime || new Date(startDateTime) > new Date(endDateTime))}
             />
           </div>
         </div>
