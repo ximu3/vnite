@@ -138,6 +138,8 @@
     },
     "chart": {
       "monthlyPlayTime": "月度游戏时长",
+      "stackPlayTimeByGame": "按游戏堆叠",
+      "otherGames": "其他",
       "monthlyPlayDays": "月度游戏天数",
       "timeDistribution": "年度游戏时间分布",
       "byGameType": "按游戏类型统计",

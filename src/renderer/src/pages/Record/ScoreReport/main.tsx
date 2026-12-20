@@ -4,10 +4,10 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScoreEditorDialog } from '~/components/Game/Config/ManageMenu/ScoreEditorDialog'
 import { useGameRegistry, useNSFWFilteredGameIds } from '~/stores/game'
-import { useScoreReportStore } from '../store'
 import { createScoreReportCategories } from './data'
 import { ScoreReportCompactView } from './ScoreReportCompactView'
 import { ScoreReportDetailedView } from './ScoreReportDetailedView'
+import { useScoreReportStore } from './store'
 import { ScoreCategoryData, ScoreReportView } from './types'
 
 // Main Scoring Report Component

@@ -139,6 +139,8 @@
     "chart": {
       "monthlyPlayTime": "Monthly Play Time",
       "monthlyPlayDays": "Days Played Each Month",
+      "stackPlayTimeByGame": "Stack by game",
+      "otherGames": "Other",
       "timeDistribution": "Annual Gaming Distribution",
       "byGameType": "By Game Type",
       "typePercentage": "{{type}}: {{percent}}%",
