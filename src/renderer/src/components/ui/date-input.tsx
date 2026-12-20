@@ -20,6 +20,7 @@ export const DateTimeInput = forwardRef<HTMLInputElement, DateTimeInputProps>(
         <Input
           type={inputType}
           max={mode === 'date' ? '9999-12-31' : undefined}
+          aria-invalid={error}
           ref={ref}
           className={cn(
             // Basic Style
@@ -52,7 +53,10 @@ export const DateTimeInput = forwardRef<HTMLInputElement, DateTimeInputProps>(
             '[&::-webkit-datetime-edit-second-field:focus]:rounded-lg',
 
             // Error Status Style
-            error && 'border-destructive focus-visible:ring-destructive',
+            // The browser flags impossible dates (e.g. November 31) as invalid and exposes
+            // an empty input.value to callers, so we only need to show visual feedback here.
+            'invalid:border invalid:border-destructive invalid:focus:border-transparent',
+            'invalid:focus-visible:ring-destructive/20 dark:invalid:focus-visible:ring-destructive/40',
             className
           )}
           {...props}
