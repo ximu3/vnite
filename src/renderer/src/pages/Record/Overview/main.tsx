@@ -1,7 +1,17 @@
 import { ActivitySquare, Calendar as CalendarIcon, Clock, Trophy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Area, AreaChart, Bar, BarChart, Brush, CartesianGrid, XAxis, YAxis } from 'recharts'
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Brush,
+  CartesianGrid,
+  ReferenceLine,
+  XAxis,
+  YAxis
+} from 'recharts'
 
 import { Button } from '@ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@ui/card'
@@ -22,6 +32,7 @@ import {
 import { getPlayTimeDistribution } from '~/stores/game/recordUtils'
 import { GameRankingItem } from '../components/GameRankingItem'
 import { StatCard } from '../components/StatCard'
+import { getLocalizedMonth } from '../utils'
 
 export function RecordOverview(): React.JSX.Element {
   const { t } = useTranslation('record')
@@ -85,6 +96,10 @@ export function RecordOverview(): React.JSX.Element {
       formattedDate: date.slice(5) // Only the month-date portion is displayed
     }))
     .sort((a, b) => a.date.localeCompare(b.date)) // Sort by date
+
+  const monthStartTicks = yearlyPlayData
+    .filter(({ date }) => date.endsWith('-01'))
+    .map(({ date }) => date)
 
   const yearlyTotalPlayTime = Object.values(playedDaysYearly).reduce((sum, item) => sum + item, 0)
 
@@ -197,20 +212,35 @@ export function RecordOverview(): React.JSX.Element {
                 </svg>
               }
             >
-              <AreaChart data={yearlyPlayData} margin={{ top: 0, right: 10, bottom: 5, left: 0 }}>
+              <AreaChart data={yearlyPlayData} margin={{ top: 0, right: 16, bottom: 5, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis
-                  dataKey="formattedDate"
+                  dataKey="date"
+                  ticks={monthStartTicks}
+                  interval={0}
+                  tickFormatter={(date: string) =>
+                    getLocalizedMonth(Number(date.slice(5, 7)) - 1, 'yearly')
+                  }
                   tickLine={false}
                   axisLine={false}
                   tickMargin={10}
-                  tickCount={6}
                 />
                 <YAxis tickLine={false} axisLine={false} tickMargin={10} />
+                {monthStartTicks.map((date) => (
+                  <ReferenceLine
+                    key={date}
+                    x={date}
+                    stroke="var(--muted-foreground)"
+                    strokeOpacity={0.6}
+                    strokeWidth={1}
+                    strokeDasharray="3 3"
+                  />
+                ))}
                 <ChartTooltip
                   content={(props) => (
                     <ChartTooltipContent
                       {...props}
+                      labelFormatter={(date) => String(date).slice(5)}
                       formatter={(value) => formatGameTime((value as number) * 60000)}
                       hideIndicator={false}
                       color="var(--primary)"
