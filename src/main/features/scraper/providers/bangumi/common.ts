@@ -179,6 +179,7 @@ function getInfoboxField<T = string[]>(
 const DEVELOPER_FIELDS = ['开发', '游戏开发商', '开发商', 'Developer', 'Developers']
 const PUBLISHER_FIELDS = ['发行', '发行商', 'Publisher', 'Publishers']
 const GENRE_FIELDS = ['类型', '游戏类型']
+const PLATFORM_FIELDS = ['平台']
 
 function getDevelopers(infobox: { key: string; value: any }[] | undefined): string[] {
   return getInfoboxField(infobox, DEVELOPER_FIELDS)
@@ -186,6 +187,10 @@ function getDevelopers(infobox: { key: string; value: any }[] | undefined): stri
 
 function getPublishers(infobox: { key: string; value: any }[] | undefined): string[] {
   return getInfoboxField(infobox, PUBLISHER_FIELDS)
+}
+
+function getPlatforms(infobox: { key: string; value: any }[] | undefined): string[] {
+  return getInfoboxField(infobox, PLATFORM_FIELDS)
 }
 
 function getRelatedSites(
@@ -242,6 +247,7 @@ export async function getBangumiMetadata(gameId: string): Promise<GameMetadata |
     genres: getGenres(game.infobox),
     publishers: getPublishers(game.infobox),
     developers: getDevelopers(game.infobox),
+    platforms: getPlatforms(game.infobox),
     relatedSites: [
       ...getRelatedSites(game.infobox),
       { label: 'Bangumi', url: `https://bgm.tv/subject/${gameId}` }
