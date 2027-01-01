@@ -39,20 +39,21 @@ export function updateKnownGame(gameId: string, doc?: gameLocalDoc): void {
 }
 
 function getLocalGamePair(doc: gameLocalDoc): [string, string] | undefined {
-  const mode = doc.launcher?.mode
-  if (!mode) {
-    log.warn(
-      `[Monitor] Detected an undefined local game launcher mode, database may be corrupt. Local doc id: ${doc._id}, path: ${doc?.path?.gamePath}`
-    )
+  const launcher = doc.launcher
+  const mode = launcher?.mode
+  if (mode !== 'file' && mode !== 'url' && mode !== 'script') {
+    log.warn(`[Monitor] Missing or invalid launcher mode for local game ${doc._id}:`, mode)
     return undefined
   }
-  const monitorPath = doc.launcher[`${mode}Config`]?.monitorPath
-  if (!monitorPath) {
-    log.warn(
-      `[Monitor] Detected an undefined monitorPath. Local doc id: ${doc._id}, mode: ${mode}, game path: ${doc?.path?.gamePath}`
-    )
+
+  const monitorPath = launcher?.[`${mode}Config`]?.monitorPath
+  if (typeof monitorPath !== 'string') {
+    log.warn(`[Monitor] Missing or invalid ${mode}Config.monitorPath for local game ${doc._id}`)
     return undefined
   }
+
+  // An empty path is the default for games without a configured monitor target.
+  if (monitorPath === '') return undefined
   return [doc._id, monitorPath]
 }
 

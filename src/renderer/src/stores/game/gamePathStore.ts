@@ -9,7 +9,6 @@ export interface GamePathInfo {
 export interface GamePathStore {
   paths: Record<string, GamePathInfo> // key = path
   addPaths: (paths: string[]) => void
-  setValidity: (path: string, valid: boolean) => void
   verifyAll: () => Promise<void>
   requestValidity: (path: string) => Promise<void>
   clear: () => void
@@ -29,14 +28,6 @@ export const useGamePathStore = create<GamePathStore>((set, get) => ({
     }))
   },
 
-  setValidity: (path, valid) =>
-    set((state) => ({
-      paths: {
-        ...state.paths,
-        [path]: { valid, lastChecked: Date.now() }
-      }
-    })),
-
   verifyAll: async () => {
     const allPaths = Object.entries(get().paths)
       .filter(([, info]) => info.valid === null)
@@ -47,8 +38,13 @@ export const useGamePathStore = create<GamePathStore>((set, get) => ({
     const results: boolean[] =
       (await ipcManager.invoke('system:check-if-path-exist', allPaths)) ?? []
 
-    allPaths.forEach((path, idx) => {
-      get().setValidity(path, results[idx])
+    set((state) => {
+      const paths = { ...state.paths }
+      const lastChecked = Date.now()
+      allPaths.forEach((path, idx) => {
+        paths[path] = { valid: results[idx], lastChecked }
+      })
+      return { paths }
     })
   },
 
