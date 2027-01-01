@@ -1,12 +1,14 @@
-//! Shared Windows handle ownership and process path queries.
+//! Shared functionality used by both the Node.js native addon
+//! and the standalone process monitor.
 
 use windows::{
   core::{Result, PWSTR},
   Win32::{
     Foundation::{CloseHandle, HANDLE},
+    Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY},
     System::Threading::{
-      OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
-      PROCESS_QUERY_LIMITED_INFORMATION,
+      GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW,
+      PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     },
   },
 };
@@ -52,4 +54,28 @@ pub fn query_process_path_by_pid(pid: u32) -> Result<String> {
   // Use RAII guard to ensure handle is always closed
   let handle = HandleGuard(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)? });
   query_process_path(handle.0)
+}
+
+/// Open a process token with query access only.
+pub fn open_process_token(process: HANDLE) -> Result<HandleGuard> {
+  let mut token = HANDLE::default();
+  unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token)? };
+  Ok(HandleGuard::new(token))
+}
+
+/// Check if the current process is running with administrative privileges.
+pub fn is_elevated() -> Result<bool> {
+  let token = open_process_token(unsafe { GetCurrentProcess() })?;
+  let mut elevation = TOKEN_ELEVATION::default();
+  let mut size = 0;
+  unsafe {
+    GetTokenInformation(
+      token.0,
+      TokenElevation,
+      Some(std::ptr::from_mut(&mut elevation).cast()),
+      std::mem::size_of_val(&elevation) as u32,
+      &mut size,
+    )?;
+  }
+  Ok(elevation.TokenIsElevated != 0)
 }

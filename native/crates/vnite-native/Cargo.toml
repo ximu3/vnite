@@ -7,7 +7,7 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-vnite-win32 = { path = "../vnite-win32" }
+vnite-common = { path = "../vnite-common" }
 chrono = "0.4.42"
 napi = { version = "3.0.0", features = ["async"] }
 napi-derive = "3.0.0"
@@ -19,7 +19,6 @@ windows = { version = "0.62", features = [
   "Win32_System_SystemInformation",
   "Win32_System_Com",
   "Win32_System_Registry",
-  "Win32_Security",
   "UI_Notifications",
   "Data_Xml_Dom",
   "Win32_UI_Accessibility",
@@ -29,7 +28,6 @@ windows = { version = "0.62", features = [
   "Win32_System_LibraryLoader",
   "Win32_Storage_FileSystem"
 ] }
-windows-core = "0.62.0"
 
 [build-dependencies]
 napi-build = "2"

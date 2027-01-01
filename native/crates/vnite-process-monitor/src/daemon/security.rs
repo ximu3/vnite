@@ -1,6 +1,6 @@
 use std::{ffi::c_void, os::windows::io::AsRawHandle};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
-use vnite_win32::HandleGuard;
+use vnite_common::{open_process_token, HandleGuard};
 use windows::{
   core::*,
   Win32::{
@@ -28,35 +28,11 @@ fn alive(parent: &HandleGuard) -> bool {
   unsafe { WaitForSingleObject(parent.0, 0) == WAIT_TIMEOUT }
 }
 
-fn token(handle: HANDLE) -> Result<HandleGuard> {
-  let mut result = HANDLE::default();
-  unsafe {
-    OpenProcessToken(handle, TOKEN_QUERY, &mut result)?;
-  }
-  Ok(HandleGuard(result))
-}
-
-pub fn elevated() -> Result<bool> {
-  let token = token(unsafe { GetCurrentProcess() })?;
-  let mut value = TOKEN_ELEVATION::default();
-  let mut size = 0;
-  unsafe {
-    GetTokenInformation(
-      token.0,
-      TokenElevation,
-      Some(&mut value as *mut _ as *mut c_void),
-      std::mem::size_of_val(&value) as u32,
-      &mut size,
-    )?;
-  }
-  Ok(value.TokenIsElevated != 0)
-}
-
 pub fn create_pipe(name: &str, parent: &HandleGuard) -> std::io::Result<NamedPipeServer> {
   // The original user's SID is taken from the verified parent, including when
   // UAC was authorized using a different administrator account.
   unsafe {
-    let token = token(parent.0)?;
+    let token = open_process_token(parent.0)?;
     let mut size = 0;
     let _ = GetTokenInformation(token.0, TokenUser, None, 0, &mut size);
     let mut buffer = vec![0usize; (size as usize).div_ceil(std::mem::size_of::<usize>())];

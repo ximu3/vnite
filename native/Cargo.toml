@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/vnite-native", "crates/vnite-process-monitor", "crates/vnite-win32"]
+members = ["crates/vnite-native", "crates/vnite-process-monitor", "crates/vnite-common"]
 resolver = "2"
 
 [profile.release]

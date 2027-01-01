@@ -1,5 +1,5 @@
 use std::{mem::size_of, path::Path};
-use vnite_win32::{query_process_path, HandleGuard};
+use vnite_common::{query_process_path, HandleGuard};
 use windows::{
   core::{Error, Result},
   Win32::{
