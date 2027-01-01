@@ -8,7 +8,7 @@ import { fileTypeFromBuffer } from 'file-type'
 import fse from 'fs-extra'
 import path from 'path'
 import sharp from 'sharp'
-import ico from 'sharp-ico'
+import ico, { type ImageData } from 'sharp-ico'
 import { getAppTempPath } from '~/features/system'
 const upscalerProcessMutex = new Mutex()
 
@@ -35,22 +35,22 @@ export async function convertToWebP(
       imageBuffer = input
     }
 
-    const isIco = isIcoFormat(imageBuffer)
+    if (isIcoFormat(imageBuffer)) {
+      // Decode the ICO entries with sharp-ico, keeping their dimensions and color depth.
+      const images = ico.sharpsFromIco(imageBuffer, undefined, true) as (ImageData & {
+        image: sharp.Sharp
+      })[]
 
-    if (isIco) {
-      // Handling ICO files with sharp-ico
-      // Get the largest size image in the ICO as a conversion source
-      const sharpInstances = ico.sharpsFromIco(imageBuffer) as sharp.Sharp[]
-
-      if (sharpInstances.length === 0) {
+      // Select the image with the highest resolution, then the highest color depth.
+      const [largestIcon] = images.sort(
+        (a, b) => b.width * b.height - a.width * a.height || b.bpp - a.bpp
+      )
+      if (!largestIcon) {
         throw new Error('No valid images found in ICO file')
       }
 
-      // Select the image with the highest resolution (usually the first one in the ICO file)
-      const largestIcon = sharpInstances[0]
-
       // Convert to WebP
-      return await largestIcon
+      return await largestIcon.image
         .webp({
           quality: options.quality ?? 100
         })
