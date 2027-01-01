@@ -94,7 +94,8 @@ function processBangumiStaffData(
 
 async function fetchBangumi<T>(
   endpoint: string,
-  params: Record<string, string | number> = {}
+  params: Record<string, string | number> = {},
+  jsonBody?: Record<string, unknown>
 ): Promise<T> {
   const url = new URL(`https://api.bgm.tv/${endpoint}`)
   Object.entries(params).forEach(([key, value]) => {
@@ -102,37 +103,34 @@ async function fetchBangumi<T>(
   })
 
   const apiKey = import.meta.env.VITE_BANGUMI_API_KEY || ''
-
   const response = await fetch(url.toString(), {
+    // The v0 search endpoint uses POST with a JSON body.
+    ...(jsonBody ? { method: 'POST', body: JSON.stringify(jsonBody) } : {}),
     headers: {
       Accept: 'application/json',
       'User-Agent': 'ximu3/vnite/4.0.0-alpha.0 (https://github.com/ximu3/vnite)',
+      ...(jsonBody ? { 'Content-Type': 'application/json' } : {}),
       ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
     }
   })
-
   return readScraperJson<T>(response)
 }
 
 export async function searchBangumiGames(gameName: string): Promise<GameList> {
-  // URL encoding of game names
-  const encodedGameName = encodeURIComponent(gameName)
+  const keyword = gameName.trim()
+  if (!keyword) return []
 
-  const data = await fetchBangumi<BangumiSearchResult | { code: number; error: string }>(
-    `search/subject/${encodedGameName}`,
-    { type: 4, max_results: 25 }
+  const { data } = await fetchBangumi<BangumiSearchResult>(
+    'v0/search/subjects',
+    { limit: 25 },
+    { keyword, sort: 'match', filter: { type: [4] } }
   )
 
-  if ('code' in data) {
-    if (data.code === 404) return []
-    throw new Error(data.error)
-  }
-
-  return data.list.map((game) => ({
+  return data.map((game) => ({
     id: game.id.toString(),
-    name: game?.name_cn || game.name,
-    releaseDate: game.air_date || '',
-    developers: game.staff?.filter((s) => s.role === 'developer').map((s) => s.name) || []
+    name: game.name_cn || game.name,
+    releaseDate: game.date || '',
+    developers: getDevelopers(game.infobox)
   }))
 }
 
@@ -181,6 +179,7 @@ function getInfoboxField<T = string[]>(
 const DEVELOPER_FIELDS = ['开发', '游戏开发商', '开发商', 'Developer', 'Developers']
 const PUBLISHER_FIELDS = ['发行', '发行商', 'Publisher', 'Publishers']
 const GENRE_FIELDS = ['类型', '游戏类型']
+const PLATFORM_FIELDS = ['平台']
 
 function getDevelopers(infobox: { key: string; value: any }[] | undefined): string[] {
   return getInfoboxField(infobox, DEVELOPER_FIELDS)
@@ -188,6 +187,10 @@ function getDevelopers(infobox: { key: string; value: any }[] | undefined): stri
 
 function getPublishers(infobox: { key: string; value: any }[] | undefined): string[] {
   return getInfoboxField(infobox, PUBLISHER_FIELDS)
+}
+
+function getPlatforms(infobox: { key: string; value: any }[] | undefined): string[] {
+  return getInfoboxField(infobox, PLATFORM_FIELDS)
 }
 
 function getRelatedSites(
@@ -244,6 +247,7 @@ export async function getBangumiMetadata(gameId: string): Promise<GameMetadata |
     genres: getGenres(game.infobox),
     publishers: getPublishers(game.infobox),
     developers: getDevelopers(game.infobox),
+    platforms: getPlatforms(game.infobox),
     relatedSites: [
       ...getRelatedSites(game.infobox),
       { label: 'Bangumi', url: `https://bgm.tv/subject/${gameId}` }

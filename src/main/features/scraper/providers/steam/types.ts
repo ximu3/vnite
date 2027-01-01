@@ -1,15 +1,13 @@
 export interface SteamStoreSearchResponse {
   items: {
-    id: number
     name: string
-    tiny_image: string
-    price?: {
-      final: number
-      initial: number
-      discount_percent: number
-    }
+    logo?: string
   }[]
-  total: number
+}
+
+export interface SteamStoreSearchItem {
+  id: number
+  name: string
 }
 
 export type SteamAppDetailsData = {
