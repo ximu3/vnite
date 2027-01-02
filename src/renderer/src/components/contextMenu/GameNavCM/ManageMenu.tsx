@@ -7,7 +7,6 @@ import { eventBus } from '~/app/events'
 import { ipcManager } from '~/app/ipc'
 import { DeleteGameAlert } from '~/components/Game/Config/ManageMenu/DeleteGameAlert'
 import { RecalculateLastRunDateAlertDialog } from '~/components/Game/Overview/Record/RecalculateLastRunDateAlertDialog'
-import { useLibrarybarStore } from '~/components/Librarybar/store'
 import { Button } from '~/components/ui/button'
 import {
   ContextMenuGroup,
@@ -20,7 +19,7 @@ import {
 } from '~/components/ui/context-menu'
 import { Dialog, DialogContent } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
-import { useConfigState, useGameLocalState, useGameState } from '~/hooks'
+import { useGameLocalState, useGameState } from '~/hooks'
 import { useGameAdderStore } from '~/pages/GameAdder/store'
 import { cn } from '~/utils'
 
@@ -43,9 +42,7 @@ export function ManageMenu({
   const [score, setScore] = useGameState(gameId, 'record.score')
   const [, setScoreSource] = useGameState(gameId, 'record.scoreSource')
   const [preScore, setPreScore] = useState(score === -1 ? '' : score.toString())
-  const [selectedGroup] = useConfigState('game.gameList.selectedGroup')
   const [isScoreDialogOpen, setIsScoreDialogOpen] = useState(false)
-  const { refreshGameList } = useLibrarybarStore.getState()
   // Open the game metadata adder dialog in single game updater mode
   const openGameAdder = useGameAdderStore((state) => state.open)
   const { t } = useTranslation('game')
@@ -55,9 +52,6 @@ export function ManageMenu({
   const changePlayStatus = (value: typeof playStatus): void => {
     setPlayStatus(value)
     eventBus.emit('game:play-status-changed', { gameId, status: value }, { source: 'manage-menu' })
-    if (selectedGroup === 'record.playStatus') {
-      refreshGameList()
-    }
   }
 
   // Score submission handler function

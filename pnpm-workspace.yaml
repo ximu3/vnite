@@ -19,3 +19,4 @@ allowBuilds:
 
 patchedDependencies:
   pouchdb@9.0.0: patches/pouchdb@9.0.0.patch
+  smartcrop@2.0.5: patches/smartcrop@2.0.5.patch

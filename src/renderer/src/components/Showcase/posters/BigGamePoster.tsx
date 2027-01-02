@@ -98,7 +98,6 @@ export function BigGamePoster({
                   type="wideCover"
                   forceSmartCrop
                   blur={nsfw && nsfwBlurLevel >= NSFWBlurLevel.BlurImage}
-                  initialMask={true}
                   blurType="bigposter"
                   className={posterImageClassName}
                   fallback={
@@ -107,7 +106,6 @@ export function BigGamePoster({
                       type="background"
                       forceSmartCrop
                       blur={nsfw && nsfwBlurLevel >= NSFWBlurLevel.BlurImage}
-                      initialMask={true}
                       blurType="bigposter"
                       className={posterImageClassName}
                       fallback={titleFallback}

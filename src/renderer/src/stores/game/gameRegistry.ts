@@ -31,6 +31,10 @@ interface GameRegistry {
   // games loaded state (phase 2 loading complete)
   gamesLoaded: boolean
   setGamesLoaded: (value: boolean) => void
+
+  // Tracks changes to sort inputs that do not update the metadata index.
+  sortDataVersion: number
+  invalidateGameSort: () => void
 }
 
 function mergeRegisteredGames(
@@ -58,6 +62,8 @@ export const useGameRegistry = create<GameRegistry>((set) => ({
   gameMetaIndex: {},
   pendingGameMetaIndex: {},
   gamesLoaded: false,
+  sortDataVersion: 0,
+  invalidateGameSort: (): void => set((state) => ({ sortDataVersion: state.sortDataVersion + 1 })),
 
   initializeGames: (metadata): void =>
     set((state) => ({

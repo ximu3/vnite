@@ -37,16 +37,18 @@ export function CollectionPage(): React.JSX.Element {
         return
       }
 
-      // Ctrl + A select all games
+      // Ctrl + A selects visible games that belong to at least one collection.
       if (e.ctrlKey && e.key === 'a') {
         e.preventDefault()
-        updateSelection({ gameIds: visibleGameIds, mode: 'add' })
+        const collectedGameIds = new Set(Object.values(collections).flatMap(({ games }) => games))
+        const gameIds = visibleGameIds.filter((gameId) => collectedGameIds.has(gameId))
+        updateSelection({ gameIds, mode: 'add' })
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [updateSelection, visibleGameIds])
+  }, [collections, updateSelection, visibleGameIds])
 
   const visibleGameIdSet = useMemo(() => new Set(visibleGameIds), [visibleGameIds])
 

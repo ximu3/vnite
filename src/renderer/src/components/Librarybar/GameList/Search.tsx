@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { GameSelectionProvider } from '~/components/GameBatchEditor/GameSelectionProvider'
 import { LazyLoadComponent, trackWindowScroll } from 'react-lazy-load-image-component'
 import { useConfigState } from '~/hooks'
-import { searchGames, sortGames } from '~/stores/game'
+import { searchGames, useSortedGames } from '~/stores/game'
 import { cn } from '~/utils'
 import { GameNav } from '../GameNav'
 import { GroupSortSummary } from './GroupSortSummary'
@@ -19,7 +19,7 @@ export function SearchComponent({
 }): React.JSX.Element {
   const [sort] = useConfigState('game.gameList.sort')
   const { t } = useTranslation('game')
-  const games = sortGames(sort, searchGames(query))
+  const games = useSortedGames(sort, searchGames(query))
   return (
     <ScrollArea className={cn('w-full h-full pr-3 -mr-3 pt-1 pb-1')}>
       <Accordion

@@ -2,11 +2,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@ui/button'
 import { ScrollArea } from '@ui/scroll-area'
 import { isEqual } from 'lodash'
-import { useEffect, useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useGameBatchEditorStore } from '~/components/GameBatchEditor/store'
 import { useGameScannerStore } from '~/pages/GameScannerManager/store'
-import { filterGames, searchGames, useGameRegistry, useVisibleGameIds } from '~/stores/game'
+import { useGameRegistry } from '~/stores/game'
 import { cn } from '~/utils'
 import { useFilterStore } from '../Librarybar/Filter/store'
 import { useLibrarybarStore } from '../Librarybar/store'
@@ -22,48 +21,10 @@ export function Showcase(): React.JSX.Element {
 
   const { t } = useTranslation('game')
   const gameIds = useGameRegistry((state) => state.gameIds)
-  const visibleGameIds = useVisibleGameIds()
   const gamesLoaded = useGameRegistry((state) => state.gamesLoaded)
   const setEditingScanner = useGameScannerStore((state) => state.setEditingScanner)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
-  const updateSelection = useGameBatchEditorStore((state) => state.updateSelection)
   const navigate = useNavigate()
-  const displayedGameIds = useMemo(() => {
-    if (!isEqual(filter, {})) {
-      return filterGames(filter)
-    }
-
-    if (query && query.trim() !== '') {
-      return searchGames(query)
-    }
-
-    return visibleGameIds
-  }, [filter, query, visibleGameIds])
-
-  // Keyboard shortcut handling - must be before any conditional returns
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent): void => {
-      // Check if any dialog element is active
-      const isDialogActive =
-        document.querySelector('dialog[open]') !== null ||
-        document.querySelector('.modal.active') !== null ||
-        document.querySelector('[role="dialog"]') !== null
-
-      // When a dialog is open, do not execute shortcut key functions
-      if (isDialogActive) {
-        return
-      }
-
-      // Ctrl + A select all games
-      if (e.ctrlKey && e.key === 'a') {
-        e.preventDefault()
-        updateSelection({ gameIds: displayedGameIds, mode: 'add' })
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [displayedGameIds, updateSelection])
 
   // Show loading state while games are being loaded
   if (!gamesLoaded) {

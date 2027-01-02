@@ -35,25 +35,13 @@ export function ScoreReportGenerator({
   )
   const scoreReportVersion = useScoreReportStore((state) => state.scoreReportVersion)
   const gameMetaIndex = useGameRegistry((state) => state.gameMetaIndex)
-  const attachments = useAttachmentStore((state) => state.attachments)
   const filteredGameIds = useNSFWFilteredGameIds()
 
   const categories = useMemo(
     () => createScoreReportCategories(t, filteredGameIds, gameMetaIndex),
     [t, filteredGameIds, gameMetaIndex, scoreReportVersion]
   )
-  const reportModel = useMemo(
-    () =>
-      createScoreReportExportModel(
-        t,
-        i18n.resolvedLanguage ?? i18n.language,
-        categories,
-        gameMetaIndex,
-        attachments
-      ),
-    [t, i18n.resolvedLanguage, i18n.language, categories, gameMetaIndex, attachments]
-  )
-  const hasScoredGames = reportModel.categories.length > 0
+  const hasScoredGames = categories.some((category) => category.games.length > 0)
 
   const resetExportOptions = (): void => {
     void setScoreReportOptions(defaultReportExportOptions.reports.scoreReport)
@@ -67,6 +55,13 @@ export function ScoreReportGenerator({
 
     onExportingChange(true)
     const exportPromise = (async () => {
+      const reportModel = createScoreReportExportModel(
+        t,
+        i18n.resolvedLanguage ?? i18n.language,
+        categories,
+        gameMetaIndex,
+        useAttachmentStore.getState().attachments
+      )
       const modelWithInlineAssets = await inlineScoreReportAssets(
         reportModel,
         scoreReportOptions.coverWidth
